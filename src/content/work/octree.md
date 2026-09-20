@@ -1,6 +1,6 @@
 ---
 title: Sparse Voxel Octree Navigation
-meta: 'UNITY PLUGIN · C# · SOLO'
+meta: 'UNITY PLUGIN · C# · TEAM OF 3'
 blurb: >-
   OctNav: a Unity plugin that carves navigable space out of arbitrary
   geometry at runtime, then runs A* through it for ground and airborne
@@ -55,7 +55,7 @@ subdivide.
 
 ## What the plugin does
 
-I built it as a Unity package, **OctNav**, with an editor window, scene
+We built it as a Unity package, **OctNav**, with an editor window, scene
 gizmos and two components — a volume and an agent:
 
 - **Runtime octree generation** over arbitrary geometry (`BuildChildren()`),
@@ -83,7 +83,7 @@ gizmos and two components — a volume and an agent:
 
 ## Status
 
-Solo project, built as a Unity plugin in C#. It exists because I wanted to
-understand the structure properly — not read about it, build it. If you'd
-like to see it running, [email me](mailto:kris@kdfr.nz) and I'll
-show you.
+A university project, built as a Unity plugin in C# by a team of three. It
+exists because we wanted to understand the structure properly — not read
+about it, build it. If you'd like to see it running, [email me](mailto:kris@kdfr.nz)
+and I'll show you.
