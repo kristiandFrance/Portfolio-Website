@@ -6,6 +6,8 @@
 
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const de = document.documentElement;
+/* the phone cut: pinned scenes, copy on the bottom edge, object in the band */
+const phone = window.matchMedia('(max-width: 63.99rem) and (orientation: portrait)');
 
 /* ── split the statement into masked lines ─────────────────── */
 async function splitLines(el) {
@@ -71,10 +73,16 @@ function initReveals() {
    The active step gets `.on` (everything else sits back through the
    focus-pull), its scene's ticks update, and the step index is
    published on <html> so the 3D scene can roll the object to match. */
+/* Tracked by identity, not by the `.on` class: a scene remembers its last
+   step, so coming BACK to a scene lands on a step that is already `.on` —
+   and bailing on that left the old scene's chrome, roll and band live. */
+let current = null;
+
 function activate(step) {
-  if (!step || step.classList.contains('on')) return;
+  if (!step || step === current) return;
   const scene = step.closest('.scene');
   if (!scene) return;
+  current = step;
 
   scene.querySelectorAll(':scope > .step').forEach((s) => s.classList.remove('on'));
   step.classList.add('on');
@@ -91,6 +99,61 @@ function activate(step) {
   scene.querySelectorAll('.stage__ticks li').forEach((t, i) => {
     t.classList.toggle('on', i === idx);
   });
+
+  applyRoom(step);
+}
+
+/* ── the band (phones) ─────────────────────────────────────────
+   On a phone the object shares one column with the copy. It lives in the
+   band between the chapter head and the top of the current step's text,
+   and that band is different for every step — so it is measured, not
+   guessed. A step that leaves less than DENSE px sends the object behind
+   the copy, dimmed, and it comes back when the text thins out again. */
+const DENSE = 165;
+
+function measureRoom() {
+  for (const s of allSteps) {
+    const stage = s.closest('.scene')?.querySelector(':scope > .scene__stage');
+    const head = stage?.querySelector('.stage__head, [data-stage-head]');
+    // layout offsets, not rects: immune to scroll position and transforms
+    const top = head ? head.offsetTop + head.offsetHeight : 0;
+    let copy = Infinity;
+    for (const c of s.children) copy = Math.min(copy, c.offsetTop);
+    const room = s.classList.contains('too-tall') || copy === Infinity ? 0 : copy - top;
+    s.dataset.bandTop = String(Math.round(top));
+    s.dataset.room = String(Math.max(0, Math.round(room)));
+  }
+}
+
+function setBand(scene, step) {
+  if (!phone.matches || !step) {
+    scene.classList.remove('scene--dense');
+    return false;
+  }
+  const room = Number(step.dataset.room || 0);
+  scene.style.setProperty('--band-top', `${step.dataset.bandTop || 0}px`);
+  scene.style.setProperty('--room', `${room}px`);
+  const dense = room < DENSE;
+  scene.classList.toggle('scene--dense', dense);
+  return dense;
+}
+
+function applyRoom(step) {
+  const dense = setBand(step.closest('.scene'), step);
+  // the 3D scene reads this to sink the object behind the copy
+  de.dataset.octDim = dense ? '1' : '0';
+}
+
+/* every scene carries the band of the step you will land on, so the
+   object arrives in the right place rather than correcting after */
+function layoutBands() {
+  measureRoom();
+  document.querySelectorAll('.scene').forEach((scene) => {
+    const on = scene.querySelector(':scope > .step.on') || scene.querySelector(':scope > .step');
+    setBand(scene, on);
+  });
+  const live = document.querySelector('.scene--on > .step.on');
+  if (live) applyRoom(live);
 }
 
 /* Which step is live is computed from geometry on every scroll frame,
@@ -178,6 +241,7 @@ function fitSnap() {
   document.querySelectorAll('.step').forEach((s) => {
     s.classList.toggle('too-tall', s.offsetHeight > vh + 8);
   });
+  layoutBands();
   de.classList.add('snap-ready');
 }
 
@@ -194,6 +258,7 @@ initRail();
 fitSnap();
 
 window.addEventListener('resize', fitSnapSoon, { passive: true });
+phone.addEventListener('change', fitSnapSoon);
 // catches size changes that never fire a window resize (panes, emulation)
 new ResizeObserver(fitSnapSoon).observe(de);
 document.addEventListener('visibilitychange', () => {

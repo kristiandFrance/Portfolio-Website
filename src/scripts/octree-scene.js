@@ -70,8 +70,10 @@ const T = {
   ember: '#ff6a20',
   solid: '#1a1719',
 
-  camZ: 7.4,
-  fov: 32,
+  /* the resting camera: long lens, far back — near-orthographic, so the
+     lattice reads like a technical drawing */
+  camZ: 13.5,
+  fov: 15,
 
   bloom: {
     strength: 0.22, // (esqrd) 0.217
@@ -106,16 +108,28 @@ const T = {
 
   load: { delay: 0.3, step: 0.4, dur: 0.6, solidFrom: 1.05, solidTo: 2.25 },
 
-  /* the entrance: camera pulls in while the lens widens, so the object
-     holds its frame while the perspective warps around it — a dolly
-     zoom. The lattice grows slightly on top so it reads as arriving. */
-  dolly: { dur: 1.9, fromZ: 13.5, fromFov: 15, fromScale: 0.84 },
+  /* the entrance: the camera starts close on a wide lens and pulls back
+     while the lens narrows. The object is DOM-anchored, so it holds its
+     size on screen while the field behind it flattens — a dolly zoom.
+     The lattice also grows slightly so it reads as arriving. */
+  dolly: { dur: 2.2, fromZ: 5.6, fromFov: 37, fromScale: 0.84 },
+
+  /* the lattice's size inside its DOM anchor. Spun and tilted, the root
+     cell projects ~1.42x its edge; at 0.84 it projects ~1.19x the anchor,
+     which is what every layout (desktop and phone band) is measured to */
+  fit: 0.84,
+
+  /* how far the object sinks when a phone step's copy covers it */
+  dim: 0.8,
 
   /* how far the object turns when a scene advances a step */
   roll: 0.85,
 
-  /* the dissolve between one mass and the next */
-  morph: { drawDur: 1.6, flowCount: 3200, flowDur: 2.8, spread: 0.32 },
+  /* the dissolve between one mass and the next. `exit` carries the mass
+     you are leaving out of frame in the direction you are scrolling —
+     the pinned stage holds it in place, so the page alone never moves it
+     far enough and it would sit under the header shedding particles. */
+  morph: { drawDur: 1.6, flowCount: 3200, flowDur: 2.8, spread: 0.32, exit: 0.85, exitIn: 0.5 },
 };
 
 /* which mass each scene wraps. The torus is the honest one: its hole
@@ -294,17 +308,20 @@ function buildPlexus(count) {
       depthWrite: false,
       uniforms: { uOpacity: { value: 0 }, uColor: { value: new Color(T.plexus.color) } },
       vertexShader: `
+        varying float vNear;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = 1.6 * (300.0 / -mv.z);
+          gl_PointSize = min(1.6 * (300.0 / -mv.z), 9.0);
+          vNear = smoothstep(0.6, 3.0, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
         precision mediump float;
         uniform float uOpacity; uniform vec3 uColor;
+        varying float vNear;
         void main() {
           float m = 1.0 - smoothstep(0.25, 0.5, length(gl_PointCoord - 0.5));
-          float a = m * uOpacity;
+          float a = m * uOpacity * vNear;
           if (a < 0.003) discard;
           gl_FragColor = vec4(uColor, a);
         }`,
@@ -369,7 +386,7 @@ export function initOctree({ canvas, posterEl, onReady }) {
      sticky stages, so tracking one would keep the outgoing mass glued to
      the window and you would see two octrees at once — it has to move
      with the PAGE, the way the chain scrolls up out of frame. */
-  const ghostFixed = { x: 0, y: 0, s: 1, scrollY: 0 };
+  const ghostFixed = { x: 0, y: 0, s: 1, scrollY: 0, dir: 1 };
 
   /* ── the octree, once per mass ────────────────────────────── */
   const shapes = [];
@@ -701,8 +718,9 @@ export function initOctree({ canvas, posterEl, onReady }) {
        are leaving; the incoming one belongs to the live container */
     ghostFixed.x = now_.x;
     ghostFixed.y = now_.y;
-    ghostFixed.s = now_.s;
+    ghostFixed.s = group.scale.x; // its drawn size, fit and intro included
     ghostFixed.scrollY = window.scrollY;
+    ghostFixed.dir = scrollDir;
     for (const l of shapes[SH].lines) ghost.add(l);
     for (const l of shapes[next].lines) group.add(l);
 
@@ -718,6 +736,12 @@ export function initOctree({ canvas, posterEl, onReady }) {
     path = null;
     smooth = null;
     cursorCell = (Math.random() * leaf.cells.length) | 0;
+
+    if (reduced) {
+      flowT = 1;
+      flow.visible = false;
+      renderStatic();
+    }
   }
 
   /* ══ selective bloom: half-res, two-pass blur, additive ═════ */
@@ -769,7 +793,6 @@ export function initOctree({ canvas, posterEl, onReady }) {
 
   const want = { x: 0, y: 0, s: 1 };
   const now_ = { x: 0, y: 0, s: 1 };
-  let placed = false;
 
   function readAnchor() {
     const el = anchorEls.get(activeName);
@@ -847,7 +870,6 @@ export function initOctree({ canvas, posterEl, onReady }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    baseFov = w < 700 ? 42 : T.fov;
     if (!dolly) camera.fov = baseFov;
     camera.updateProjectionMatrix();
     const bw = Math.max(1, Math.floor(w * dpr * T.bloom.scale));
@@ -860,10 +882,29 @@ export function initOctree({ canvas, posterEl, onReady }) {
   resize();
   window.addEventListener('resize', resize);
   new ResizeObserver(resize).observe(canvas);
-  window.addEventListener('scroll', readAnchor, { passive: true });
+  let scrollDir = 1;
+  let lastScrollY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y !== lastScrollY) {
+      scrollDir = y > lastScrollY ? 1 : -1;
+      lastScrollY = y;
+    }
+    readAnchor();
+  }, { passive: true });
+  /* no loop runs under reduced motion, so redraw on scroll instead, or
+     the object stays wherever the first frame put it */
+  if (reduced) {
+    let queued = false;
+    window.addEventListener('scroll', () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; renderStatic(); });
+    }, { passive: true });
+  }
 
   /* ── loop ─────────────────────────────────────────────────── */
-  const cur = { levels: [0, 0, 0, 0, 0], solid: 1, contract: 0, spin: 0.05, plexus: 0 };
+  const cur = { levels: [0, 0, 0, 0, 0], solid: 1, contract: 0, spin: 0.05, plexus: 0, dim: 0 };
   let loadT = reduced ? Infinity : 0;
   let spin = 0, agentA = 0, frame = 0, running = true, announced = false;
   let last = performance.now();
@@ -960,11 +1001,14 @@ export function initOctree({ canvas, posterEl, onReady }) {
     }
 
     const k = 1 - Math.exp(-dt * 3.4);
+    /* on a phone, a step dense with copy sinks the object behind it */
+    cur.dim += ((document.documentElement.dataset.octDim === '1' ? 1 : 0) - cur.dim) * k;
+    const vis = 1 - T.dim * cur.dim;
     for (let i = 0; i < 5; i++) {
       const g = done ? target.levels[i] : STATES.hero.levels[i];
       cur.levels[i] += (g - cur.levels[i]) * k;
       for (const sh of shapes) {
-        sh.lines[i].material.uniforms.uOpacity.value = cur.levels[i] * sh.alpha;
+        sh.lines[i].material.uniforms.uOpacity.value = cur.levels[i] * sh.alpha * vis;
         sh.lines[i].material.uniforms.uContract.value = cur.contract;
       }
     }
@@ -977,9 +1021,9 @@ export function initOctree({ canvas, posterEl, onReady }) {
     cur.plexus += ((done ? target.plexus : 0) - cur.plexus) * k;
     uLensStrength.value += ((done && canHover && !reduced ? target.lens : 0) - uLensStrength.value) * k;
 
-    solidMat.opacity = cur.solid;
-    solidMat.depthWrite = cur.solid > 0.5;
-    edgeMat.opacity = cur.solid * 0.14;
+    solidMat.opacity = cur.solid * vis;
+    solidMat.depthWrite = target.solid > 0.5 || shapes[SH].drawT <= 0;
+    edgeMat.opacity = cur.solid * 0.14 * vis;
     const bodyOn = cur.solid > 0.01 || uLensStrength.value > 0.02;
     /* the lattice shader compacts cell centres by mix(c, c*0.22, contract),
        i.e. a factor of 1 - 0.78*contract. The body has to follow or it
@@ -997,20 +1041,24 @@ export function initOctree({ canvas, posterEl, onReady }) {
     plex.links.material.opacity = cur.plexus * T.plexus.linkOpacity;
     if (!reduced) relink(t);
 
-    /* DOM anchor drives position + size */
-    readAnchor();
-    if (!placed || dolly) {
-      // snap while the camera is moving, or the lerp lags the shrinking
-      // world size and the object appears to shrink when the dolly ends
-      placed = true;
-      now_.x = want.x;
-      now_.y = want.y;
-      now_.s = want.s;
-    } else {
-      now_.x += (want.x - now_.x) * k;
-      now_.y += (want.y - now_.y) * k;
-      now_.s += (want.s - now_.s) * k;
+    /* the entrance */
+    if (dolly && dolly.go) {
+      dolly.t = Math.min(1, dolly.t + dt / T.dolly.dur);
+      const e = 0.5 - 0.5 * Math.cos(Math.PI * dolly.t); // sine.inOut
+      camera.position.z = T.dolly.fromZ + (T.camZ - T.dolly.fromZ) * e;
+      camera.fov = T.dolly.fromFov + (baseFov - T.dolly.fromFov) * e;
+      camera.updateProjectionMatrix();
+      introEase = e;
+      if (dolly.t >= 1) dolly = null;
     }
+
+    /* DOM anchor drives position + size. Tracked exactly: any easing
+       belongs to the anchor itself (CSS transitions on phones), so the
+       object never lags the page it is pinned to. */
+    readAnchor();
+    now_.x = want.x;
+    now_.y = want.y;
+    now_.s = want.s;
     /* the mass you are leaving holds its place on the PAGE and scrolls
        away with it, rather than sticking to the window */
     if (flowT < 1) {
@@ -1018,7 +1066,8 @@ export function initOctree({ canvas, posterEl, onReady }) {
       const visH = 2 * Math.tan(((camera.fov / 2) * Math.PI) / 180) * camera.position.z;
       const worldPerPx = visH / h;
       const scrolled = window.scrollY - ghostFixed.scrollY;
-      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx, 0);
+      const exit = ghostFixed.dir * visH * T.morph.exit * smooth01(flowT, 0, T.morph.exitIn);
+      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx + exit, 0);
       ghost.scale.setScalar(ghostFixed.s);
       ghost.rotation.copy(group.rotation);
       ghost.visible = true;
@@ -1028,7 +1077,7 @@ export function initOctree({ canvas, posterEl, onReady }) {
 
     group.position.set(now_.x, now_.y, 0);
     /* the object arrives slightly small and settles into frame */
-    const introScale = T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase;
+    const introScale = T.fit * (T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase);
     group.scale.setScalar(now_.s * introScale);
 
     /* the ball rolls when the scene advances a part */
@@ -1060,12 +1109,12 @@ export function initOctree({ canvas, posterEl, onReady }) {
       if (done) say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${totalNodes} NODES`);
     }
     uAgentAmt.value = agentA;
-    cone.material.opacity = agentA;
+    cone.material.opacity = agentA * vis;
     boid.visible = agentA > 0.02;
-    pathDim.material.opacity = agentA * pathDim.userData.max;
-    pathHot.material.opacity = agentA * pathHot.userData.max;
+    pathDim.material.opacity = agentA * vis * pathDim.userData.max;
+    pathHot.material.opacity = agentA * vis * pathHot.userData.max;
     pathDim.visible = pathHot.visible = agentA > 0.02;
-    trailMat.uniforms.uOpacity.value = agentA;
+    trailMat.uniforms.uOpacity.value = agentA * vis;
     trail.visible = agentA > 0.02;
     for (let i = 0; i < TRAIL_N; i++) if (trailAge[i] < 1) trailAge[i] = Math.min(1, trailAge[i] + dt / T.agent.trailLife);
     trailGeo.getAttribute('aAge').set(trailAge);
@@ -1139,7 +1188,8 @@ export function initOctree({ canvas, posterEl, onReady }) {
       const visH = 2 * Math.tan(((camera.fov / 2) * Math.PI) / 180) * camera.position.z;
       const worldPerPx = visH / h;
       const scrolled = window.scrollY - ghostFixed.scrollY;
-      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx, 0);
+      const exit = ghostFixed.dir * visH * T.morph.exit * smooth01(flowT, 0, T.morph.exitIn);
+      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx + exit, 0);
       ghost.scale.setScalar(ghostFixed.s);
       ghost.rotation.copy(group.rotation);
       ghost.visible = true;
@@ -1149,13 +1199,14 @@ export function initOctree({ canvas, posterEl, onReady }) {
 
     group.position.set(now_.x, now_.y, 0);
     /* the object arrives slightly small and settles into frame */
-    const introScale = T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase;
+    const introScale = T.fit * (T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase);
     group.scale.setScalar(now_.s * introScale);
 
-    /* the ball rolls when the scene advances a part */
-    const stepIdx = parseInt(document.documentElement.dataset.octStep || '0', 10) || 0;
-    rollNow += (stepIdx * T.roll - rollNow) * k;
     render();
+  }
+
+  if (import.meta.env.DEV) {
+    window.__oct = { ghost, group, camera, ghostFixed, cur, solidMat, shapes, get flowT() { return flowT; }, get SH() { return SH; } };
   }
 
   document.addEventListener('visibilitychange', () => {

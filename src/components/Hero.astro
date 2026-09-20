@@ -10,7 +10,7 @@ const poster = withBase('/poster-octree.svg');
       <p class="label brk">Systems, engines and the things underneath games</p>
       <p class="label brk hero__brk-r">Auckland, New Zealand &middot; open to work</p>
     </div>
-    <p class="label hero__readout" data-oct-readout aria-live="off">Sparse voxel octree</p>
+    <p class="label hero__readout" data-oct-readout data-stage-head aria-live="off">Sparse voxel octree</p>
   </div>
 
   <div class="step hero__step" data-step="0">
@@ -98,11 +98,45 @@ const poster = withBase('/poster-octree.svg');
   }
 
   @media (max-width: 63.99rem) {
-    .hero__anchor {
-      --aw-m: min(52vmin, 17rem);
-    }
     .hero__brackets {
       display: none;
+    }
+  }
+  /* phones, portrait: the readout becomes the chapter head, the object
+     takes the band under it, and the name sits centred on the bottom
+     edge — the one screen that should read as a title card */
+  @media (max-width: 63.99rem) and (orientation: portrait) {
+    .hero__readout {
+      top: calc(var(--header-h) + 0.75rem);
+      right: var(--gutter);
+      bottom: auto;
+      min-width: 0;
+    }
+    .hero__body {
+      margin-inline: auto;
+      display: grid;
+      justify-items: center;
+      text-align: center;
+    }
+    h1 {
+      font-size: clamp(2.6rem, 12.4vw, 4.25rem);
+      margin: 0.5rem 0 1rem;
+    }
+    .hero__sub {
+      margin-inline: auto;
+      max-width: 34ch;
+    }
+    .hero__cta {
+      justify-content: center;
+      margin-top: 1.6rem;
+    }
+    .hero__step {
+      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  @media (max-width: 63.99rem) and (orientation: landscape) {
+    .hero__anchor {
+      --aw-m: min(44vmin, 15rem);
     }
     .hero__readout {
       position: static;

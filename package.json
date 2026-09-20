@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "dev:phone": "astro dev --host",
     "build": "astro build",
     "preview": "astro preview",
     "assets": "node scripts/generate-assets.mjs"

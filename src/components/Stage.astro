@@ -11,7 +11,13 @@ const poster = withBase('/poster-octree.svg');
 <style>
   .stage {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    /* sized to the LARGE viewport, so a phone's collapsing URL bar never
+       resizes the WebGL canvas mid-scroll */
+    height: 100vh;
+    height: 100lvh;
     z-index: 0;
     pointer-events: none;
     /* behind page content, above the body ground */

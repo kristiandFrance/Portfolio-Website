@@ -381,35 +381,9 @@ html.js .scene:not(.scene--on) .scene__stage > *:not(.oct-anchor) {
    step `.too-tall` and dropped it from the snap set, so long content is
    never trapped. `scroll-snap-stop` is left at its default so a flick
    can carry through several steps instead of catching on every one. */
-@media (min-width: 64rem) {
+@media (min-width: 64rem), (orientation: portrait) {
   html.snap.snap-ready {
     scroll-snap-type: y mandatory;
-  }
-}
-
-/* Phones: nothing pins. Steps become ordinary stacked blocks. */
-@media (max-width: 63.99rem) {
-  .scene__stage {
-    position: static;
-    height: auto;
-    margin-bottom: 0;
-    overflow: visible;
-  }
-  .stage__head {
-    position: static;
-    margin-bottom: 1.5rem;
-  }
-  .stage__ticks {
-    display: none;
-  }
-  .step {
-    min-height: 0;
-    padding-top: 1.5rem;
-    padding-bottom: 3rem;
-  }
-  html.js .step.off > * {
-    opacity: 1;
-    filter: none;
   }
 }
 
@@ -472,15 +446,100 @@ html.js .scene:not(.scene--on) .scene__stage > *:not(.oct-anchor) {
   z-index: 0;
 }
 
-/* On phones the object stops floating and becomes a real row in the
-   chapter's grid. The browser then guarantees it can never overlap the
-   copy — no magic numbers, no per-chapter margin hacks. */
-@media (max-width: 63.99rem) {
-  .oct-anchor {
+/* ══ Phones, portrait ══════════════════════════════════════════
+   The same pinned scenes, re-cut for a tall narrow screen. The chapter
+   head holds the top edge, the step's copy sits on the bottom edge, and
+   the object lives in the band between them — sized by motion.js to the
+   room the current step leaves (--band-top, --room). A step too dense to
+   leave real room sends the object back behind the copy, dimmed
+   (.scene--dense). Every step is one swipe.
+
+   Selectors go through .scene > .scene__stage so they outrank each
+   component's scoped desktop placement. */
+@media (max-width: 63.99rem) and (orientation: portrait) {
+  .step {
+    align-content: end;
+    padding: calc(var(--header-h) + 5.4rem) var(--gutter)
+      calc(2.9rem + env(safe-area-inset-bottom, 0px));
+    scroll-snap-stop: always;
+  }
+
+  .stage__head {
+    top: calc(var(--header-h) + 0.75rem);
+    gap: 1rem;
+  }
+  .stage__head .meta {
+    gap: 0.3rem;
+  }
+  /* one line each on a phone, or the head eats the object's band */
+  .stage__head .label {
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+  }
+  .counter {
+    gap: 0.3rem;
+  }
+  .counter .n {
+    font-size: 1.7rem;
+  }
+  .stage__ticks {
+    bottom: calc(1.3rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The lattice is drawn at 0.84 of its anchor and, spun and tilted,
+     projects ~1.42x that — about 1.19x the anchor. So the anchor is the
+     band divided by that: the whole lattice, corners included, fits. */
+  .scene > .scene__stage > .oct-anchor {
+    --band: clamp(3.5rem, calc((var(--room, 40svh) - 1.5rem) / 1.19), min(66vw, 17rem));
+    left: 50%;
+    right: auto;
+    top: calc(var(--band-top, 8rem) + var(--room, 40svh) / 2);
+    width: var(--band);
+    height: var(--band);
+    transform: translate(-50%, -50%);
+    transition:
+      top 0.9s var(--ease),
+      width 0.9s var(--ease),
+      height 0.9s var(--ease);
+  }
+  .scene--dense > .scene__stage > .oct-anchor {
+    --band: min(78vw, 21rem);
+    top: 50%;
+  }
+}
+
+/* ══ Phones, landscape ═════════════════════════════════════════
+   Too short to pin anything honestly. Scenes stack, the object becomes
+   a row above each chapter's copy, and nothing snaps. */
+@media (max-width: 63.99rem) and (orientation: landscape) {
+  .scene__stage {
     position: static;
-    width: var(--aw-m, 42vmin);
-    height: var(--aw-m, 42vmin);
-    margin: 0 auto clamp(1.25rem, 4vh, 2.5rem);
+    height: auto;
+    margin-bottom: 0;
+    overflow: visible;
+    padding: calc(var(--header-h) + 1.5rem) var(--gutter) 0;
+  }
+  .stage__head {
+    position: static;
+    margin-bottom: 1.5rem;
+  }
+  .stage__ticks {
+    display: none;
+  }
+  .step {
+    min-height: 0;
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+  }
+  html.js .step.off > * {
+    opacity: 1;
+    filter: none;
+  }
+  .scene > .scene__stage > .oct-anchor {
+    position: static;
+    width: var(--aw-m, 38vmin);
+    height: var(--aw-m, 38vmin);
+    margin: 1.25rem auto 2rem;
     inset: auto;
     transform: none;
   }
@@ -846,17 +905,12 @@ html.js [data-reveal].in {
 /* ---- Cell grid (tech) ------------------------------------- */
 .grid-cells {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 1px;
   background: var(--rule-soft);
   border: 1px solid var(--rule-soft);
   list-style: none;
   padding: 0;
-}
-@media (min-width: 40rem) {
-  .grid-cells {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 @media (min-width: 64rem) {
   .grid-cells {
@@ -911,6 +965,36 @@ html.js [data-reveal].in {
   background: var(--panel);
   border: 1px solid var(--rule-soft);
   padding: 0.05em 0.35em;
+}
+
+/* Short phones — most iPhones in Safari sit at 630–670px tall once the
+   toolbars are counted. Same content, tighter measure, so every step
+   still lands as one screen and one swipe. */
+@media (max-width: 63.99rem) and (orientation: portrait) and (max-height: 760px) {
+  .step {
+    padding-top: calc(var(--header-h) + 4.75rem);
+    padding-bottom: calc(2.4rem + env(safe-area-inset-bottom, 0px));
+  }
+  .stage__ticks {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .step p:not(.label, .st__text) {
+    font-size: 0.94rem;
+    line-height: 1.55;
+  }
+  .step h2 {
+    font-size: clamp(1.35rem, 6.2vw, 1.65rem);
+  }
+  .deliverables li {
+    padding: 0.42rem 0;
+    font-size: 0.86rem;
+  }
+  .stat {
+    padding: 0.6rem 0.8rem;
+  }
+  .stat dd {
+    font-size: 1.35rem;
+  }
 }
 
 /* ---- Reduced motion --------------------------------------- */

@@ -68,9 +68,24 @@ const line =
       max-width: min(34rem, 46vw);
     }
   }
-  @media (max-width: 63.99rem) {
+  /* phones, portrait: the thesis is set big and centred — it is the
+     one line of the site that should land like a title */
+  @media (max-width: 63.99rem) and (orientation: portrait) {
+    .st__readout {
+      display: none;
+    }
+    .st__quote {
+      margin-inline: auto;
+      text-align: center;
+    }
+    .st__text {
+      font-size: clamp(1.4rem, 6.3vw, 2.1rem);
+      line-height: 1.22;
+    }
+  }
+  @media (max-width: 63.99rem) and (orientation: landscape) {
     .st__anchor {
-      --aw-m: 40vmin;
+      --aw-m: 34vmin;
     }
     .st__readout {
       position: static;

@@ -88,9 +88,23 @@ const links = [
     flex-wrap: wrap;
     gap: 0.75rem 2.25rem;
   }
-  @media (max-width: 63.99rem) {
+  @media (max-width: 63.99rem) and (orientation: portrait) {
+    .ct__body {
+      margin-inline: auto;
+      text-align: center;
+    }
+    .ct__mail a {
+      font-size: clamp(1.5rem, 7.4vw, 2.2rem);
+    }
+    .ct__links {
+      justify-content: center;
+      gap: 0.4rem 1.5rem;
+      margin-top: 1.9rem;
+    }
+  }
+  @media (max-width: 63.99rem) and (orientation: landscape) {
     .ct__anchor {
-      --aw-m: 36vmin;
+      --aw-m: 32vmin;
     }
   }
 </style>
