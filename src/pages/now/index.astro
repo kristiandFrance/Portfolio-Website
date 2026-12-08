@@ -1,0 +1,265 @@
+---
+/**
+ * /now/ — what Kristian is building right now. The first project is
+ * featured in an asymmetric spread: type and metadata on the left, the
+ * real application screenshot large on the right. Any further projects
+ * follow as a numbered list.
+ */
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { SITE, withBase } from '../../lib/site';
+
+const entries = (await getCollection('now')).sort((a, b) => a.data.order - b.data.order);
+const [lead, ...rest] = entries;
+const updated = '8 Dec 2026';
+const title = `Currently working on — ${SITE.name}`;
+const description = lead
+  ? `What Kristian de France is building right now: ${lead.data.title}. ${lead.data.pitch}`
+  : 'What Kristian de France is building right now.';
+---
+
+<Base title={title} description={description}>
+  <main id="main" class="frame now">
+    <header class="now__head">
+      <p class="label label--signal">Now &middot; In progress</p>
+      <p class="label">Updated {updated} &middot; <span class="hatch">////////</span></p>
+    </header>
+
+    <h1 class="now__title" data-reveal>
+      Currently<br />working on
+    </h1>
+
+    {
+      lead && (
+        <article class="feat" aria-labelledby="feat-title">
+          <div class="feat__text">
+            <p class="label feat__idx">
+              <span class="label--signal">01</span> &middot; {lead.data.status}
+            </p>
+            <h2 id="feat-title" class="feat__name" data-reveal>
+              {lead.data.title}
+            </h2>
+            <p class="feat__pitch" data-reveal style="--i:1">
+              {lead.data.pitch}
+            </p>
+            <p class="feat__summary" data-reveal style="--i:2">
+              {lead.data.summary}
+            </p>
+
+            <dl class="feat__facts" data-reveal style="--i:3">
+              {lead.data.facts.map((f) => (
+                <div>
+                  <dt class="label">{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div class="feat__cta" data-reveal style="--i:4">
+              {lead.data.writeup && (
+                <a class="btn btn--primary" href={withBase(lead.data.writeup)}>
+                  <span class="btn__lines" aria-hidden="true" />
+                  <i class="btn__tick" />
+                  <i class="btn__tick" />
+                  <i class="btn__tick" />
+                  <i class="btn__tick" />
+                  <i class="btn__tick" />
+                  <i class="btn__tick" />
+                  <span class="btn__txt">Read the write-up &rarr;</span>
+                </a>
+              )}
+              {lead.data.download && (
+                <a class="link" href={lead.data.download.href} rel="noopener">
+                  {lead.data.download.label} &#8599;
+                </a>
+              )}
+              {lead.data.repo && (
+                <a class="link" href={lead.data.repo} rel="noopener">
+                  Source on GitHub &#8599;
+                </a>
+              )}
+            </div>
+          </div>
+
+          {lead.data.shot && (
+            <figure class="feat__shot" data-reveal style="--i:2">
+              <img
+                src={withBase(lead.data.shot.src)}
+                alt={lead.data.shot.alt}
+                width={lead.data.shot.width}
+                height={lead.data.shot.height}
+                fetchpriority="high"
+              />
+              <figcaption class="label">{lead.data.shot.caption}</figcaption>
+            </figure>
+          )}
+        </article>
+      )
+    }
+
+    {
+      rest.length > 0 && (
+        <section class="more" aria-labelledby="more-title">
+          <h2 id="more-title" class="label label--signal">
+            Also in progress
+          </h2>
+          <ol class="more__list">
+            {rest.map((e, i) => (
+              <li>
+                <span class="label more__n">{String(i + 2).padStart(2, '0')}</span>
+                <div>
+                  <h3 class="more__name">
+                    {e.data.writeup ? <a href={withBase(e.data.writeup)}>{e.data.title} &rarr;</a> : e.data.title}
+                  </h3>
+                  <p class="more__pitch">{e.data.pitch}</p>
+                </div>
+                <span class="label more__status">{e.data.status}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )
+    }
+
+    <p class="now__foot">
+      <a class="link" href={withBase('/')}>&larr; Home</a>
+    </p>
+  </main>
+</Base>
+
+<style>
+  .now {
+    padding: calc(var(--header-h) + 3rem) var(--gutter) 5rem;
+    min-height: 100vh;
+  }
+  .now__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 0.9rem;
+  }
+  .now__title {
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2.6rem, 7.4vw, 8.25rem);
+    line-height: 0.92;
+    letter-spacing: -0.01em;
+    margin: clamp(2rem, 6vh, 4.5rem) 0 clamp(3rem, 10vh, 7rem);
+  }
+
+  /* the featured project: an asymmetric spread, text narrow, picture wide */
+  .feat {
+    display: grid;
+    gap: 2.5rem;
+  }
+  .feat__idx {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.9rem;
+  }
+  .feat__name {
+    font-family: var(--name);
+    font-weight: 800;
+    text-transform: none;
+    font-size: clamp(2.4rem, 5.2vw, 5.25rem);
+    letter-spacing: -0.015em;
+    line-height: 0.95;
+    margin: 1.1rem 0 1.4rem;
+  }
+  .feat__pitch {
+    font-size: clamp(1.1rem, 1.35vw, 1.3rem);
+    font-weight: 400;
+    color: var(--text);
+    line-height: 1.5;
+    max-width: 34ch;
+  }
+  .feat__summary {
+    margin-top: 1.1rem;
+    font-weight: 300;
+    color: var(--text-2);
+    line-height: 1.75;
+    max-width: 44ch;
+  }
+  .feat__facts {
+    margin-top: 2.2rem;
+    max-width: 30rem;
+  }
+  .feat__facts div {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 1rem;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .feat__facts div:last-child {
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .feat__facts dd {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .feat__cta {
+    margin-top: 2.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.75rem;
+  }
+  .feat__shot img {
+    width: 100%;
+    height: auto;
+    display: block;
+    box-shadow: 0 2.5rem 6rem rgba(0, 0, 0, 0.55);
+  }
+  .feat__shot figcaption {
+    margin-top: 0.8rem;
+  }
+  @media (min-width: 64rem) {
+    .feat {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: clamp(2.5rem, 5vw, 6rem);
+      align-items: start;
+    }
+    /* the picture sits lower than the name and runs to the frame's edge */
+    .feat__shot {
+      margin-top: clamp(4rem, 12vh, 8rem);
+      margin-right: calc(var(--gutter) * -1);
+    }
+  }
+
+  .more {
+    margin-top: clamp(5rem, 14vh, 9rem);
+  }
+  .more__list {
+    list-style: none;
+    padding: 0;
+    margin-top: 1rem;
+    border-top: 1px solid var(--rule);
+  }
+  .more__list li {
+    display: grid;
+    grid-template-columns: 3rem 1fr auto;
+    gap: 1rem;
+    align-items: baseline;
+    padding: 1.4rem 0;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .more__name {
+    font-family: var(--name);
+    font-weight: 700;
+    text-transform: none;
+    font-size: clamp(1.4rem, 2.4vw, 2rem);
+  }
+  .more__pitch {
+    color: var(--text-2);
+    font-weight: 300;
+    margin-top: 0.4rem;
+  }
+  .now__foot {
+    margin-top: 5rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 1.5rem;
+  }
+</style>

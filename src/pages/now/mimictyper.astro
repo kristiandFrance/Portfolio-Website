@@ -1,0 +1,1244 @@
+---
+/**
+ * /now/mimictyper/ — the MimicTyper write-up. Six numbered chapters, led
+ * by a live browser version of the typing planner, then the fingerprint,
+ * the model, the pipeline and the stack, with the app's real screenshots
+ * as evidence. Numbers quoted are Kristian's own, from the My style page.
+ */
+import Base from '../../layouts/Base.astro';
+import { SITE, withBase } from '../../lib/site';
+
+const repo = 'https://github.com/kristiandFrance/MimicTyper';
+const release = `${repo}/releases/tag/v0.1.0`;
+const doc = (p: string) => `${repo}/blob/main/${p}`;
+const media = (f: string) => withBase(`/media/mimictyper/${f}`);
+const sentence =
+  'Real typing has structure: fast pairs, slow reaches, bursts through familiar words, and the odd typo caught a key or two later.';
+
+const chapters = [
+  { id: 'demo', n: '01', label: 'Live demo' },
+  { id: 'does', n: '02', label: 'What it does' },
+  { id: 'fingerprint', n: '03', label: 'Typing fingerprint' },
+  { id: 'model', n: '04', label: 'The model' },
+  { id: 'pipeline', n: '05', label: 'Architecture' },
+  { id: 'stack', n: '06', label: 'Stack' },
+];
+
+const features = [
+  { t: 'Human rhythm', d: 'Log-normal key timing shaped by keyboard geometry: hand alternation, same-finger jumps, Shift, common pairs, bursts, warm-up and fatigue. The text still finishes at the WPM you choose.' },
+  { t: 'Realistic mistakes', d: 'Neighbouring keys, double taps, skips, swaps and Shift slips, each noticed and fixed inside the same word so the editor’s auto-correct never fires.' },
+  { t: 'Natural breaks', d: 'The longer stops of someone writing rather than copying: planning a sentence, a pause before each paragraph, a breath at phrase boundaries.' },
+  { t: 'Formatting', d: 'Bold, italic, underline and strikethrough through the target editor’s own shortcuts. It detects Word, Google Docs, LibreOffice, chat apps and plain-text editors.' },
+  { t: 'Any source', d: 'Formatted text pasted from Word or Google Docs, or .docx, .txt, .md, .html and .rtf files.' },
+  { t: 'Preview, then guard', d: 'Every keystroke plays in a live preview first. Typing pauses when the target loses focus or a modifier is held; F8 and Esc work from anywhere.' },
+];
+
+const figures = [
+  { v: '72', u: 'wpm', d: 'average over 14 tests' },
+  { v: '97.1', u: '%', d: 'accuracy' },
+  { v: '61', u: '%', d: 'of typos caught on the very next key' },
+  { v: '26', u: '%', d: 'faster when switching hands' },
+];
+
+const measures = [
+  { k: 'Double letters', v: '114 ms', n: '16% quicker than my usual 136 ms gap' },
+  { k: 'Fastest pair', v: 'th 80 ms', n: 'slowest: te at 173 ms' },
+  { k: 'Hold time', v: '~78 ms', n: 'research average is about 116 ms' },
+  { k: 'Rollover', v: '0%', n: 'each key released before the next goes down' },
+  { k: 'Favourite slip', v: 'A → S', n: 'four times, now part of the profile' },
+  { k: 'Recorded', v: '3,451', n: 'keystrokes, every press and release' },
+];
+
+const model = [
+  { t: 'Fuzzy rules', d: 'Each key-to-key transition is described by fuzzy variables: motion (double, same finger, same hand, alternating), reach (near, medium, far), pair familiarity, row and Shift. An additive Takagi-Sugeno system predicts the log of the gap.' },
+  { t: 'Ridge toward a default', d: 'Rule strengths are fitted by ridge regression pulled toward the built-in geometric model, which is Bayesian linear regression with a Gaussian prior. No data gives sensible defaults; more data follows you. Only sufficient statistics are stored, so sessions simply add up.' },
+  { t: 'Fuzzy speed bands', d: 'People type differently when they push. Sessions are filed into overlapping speed bands, and typing at 60 WPM blends the bands around 60.' },
+  { t: 'Recency', d: 'Sessions fade with a 120-day half-life, so the model follows you as you improve.' },
+  { t: 'Shrinkage everywhere', d: 'Error rates, confusions and correction habits are pulled toward neutral defaults until there is enough data to trust them.' },
+];
+
+const pipeline = [
+  { n: '01', t: 'Import', d: 'Word, clipboard HTML, RTF, Markdown or plain text become one Document of styled runs.' },
+  { n: '02', t: 'Plan', d: 'Timing, typo and break models walk the text word by word. The rhythm is calibrated to the chosen WPM and frozen into an immutable plan.' },
+  { n: '03', t: 'Execute', d: 'A background thread plays the plan with millisecond timing, a countdown, a focus guard, pause and stop, and guaranteed key release.' },
+  { n: '04', t: 'Deliver', d: 'The same plan goes to one of:', outs: ['Win32 SendInput, layout-aware', 'The in-app live preview', 'A decorator feeding the Box2D pile'] },
+];
+
+const projects = [
+  { k: 'MimicTyper.Core', v: 'Importers, typing engine, outputs, practice tests, the SQLite database, the learned model and the platform layer. No UI. Fully unit-tested.' },
+  { k: 'MimicTyper.App', v: 'Main loop, Vulkan renderer, Dear ImGui interface and the Box2D visualiser.' },
+  { k: 'MimicTyper.Tests', v: '107 doctest cases, nearly 15,000 assertions.' },
+];
+
+const stack = [
+  { k: 'Language', v: 'C++ · Visual Studio 2022 · MSBuild' },
+  { k: 'Rendering', v: 'Vulkan via volk (no SDK needed) · GLFW' },
+  { k: 'Interface', v: 'Dear ImGui, custom theme and widgets, dark and light' },
+  { k: 'Physics', v: 'Box2D' },
+  { k: 'Storage', v: 'SQLite (the copy built into Windows)' },
+  { k: 'Documents', v: 'miniz + pugixml for .docx; custom HTML, RTF, Markdown' },
+  { k: 'Testing', v: 'doctest · clang-tidy naming rules · --capture screenshots' },
+  { k: 'Packaging', v: 'Inno Setup · PowerShell · GitHub Actions · SHA-256' },
+];
+
+const next = [
+  'Phone capture over Wi-Fi, so phone tests arrive without moving files',
+  'Timing for three-letter sequences and whole practised words',
+  'AZERTY, QWERTZ and Dvorak in both the analysis and the typing',
+  'Real headings and bulleted lists in the target editor',
+  'A macOS port; the Windows code already sits behind a platform interface',
+];
+
+const docs = [
+  { t: 'README', h: `${repo}#readme` },
+  { t: 'Architecture', h: doc('docs/Architecture.md') },
+  { t: 'Typing fingerprint', h: doc('docs/TypingFingerprint.md') },
+  { t: 'Roadmap', h: doc('docs/Roadmap.md') },
+  { t: 'Coding standards', h: doc('docs/CodingStandards.md') },
+  { t: 'Releasing', h: doc('docs/Releasing.md') },
+];
+
+const research = [
+  { t: 'Dhakal et al., Observations on Typing from 136 Million Keystrokes, CHI 2018', h: 'https://userinterfaces.aalto.fi/136Mkeystrokes/' },
+  { t: 'Palin et al., How do People Type on Mobile Devices?, MobileHCI 2019', h: 'https://userinterfaces.aalto.fi/typing37k/' },
+  { t: 'Soukoreff & MacKenzie, Metrics for text entry research, CHI 2003', h: 'https://www.yorku.ca/mack/chi03.html' },
+  { t: 'Keystroke Dynamics: Concepts, Techniques, and Applications (survey)', h: 'https://arxiv.org/abs/2303.04605' },
+];
+
+/* the raw-input figure: 12 keys, their true times, and the same times
+   snapped to the 16.7 ms frame grid the UI would otherwise see */
+const keyTimes = [8, 61, 97, 171, 203, 262, 287, 348, 401, 422, 489, 541];
+const frame = 1000 / 60;
+const span = 560;
+const toX = (t: number) => 40 + (t / span) * 940;
+const gridLines = Array.from({ length: Math.floor(span / frame) + 1 }, (_, i) => toX(i * frame));
+---
+
+<Base title={`MimicTyper — ${SITE.name}`} description="How MimicTyper types documents with a human rhythm and learns one person’s typing fingerprint: a live demo, the fuzzy model, the pipeline and the evidence.">
+  <main id="main" class="frame mt">
+    <!-- ── head ───────────────────────────────────────── -->
+    <header class="mt__head">
+      <p class="mt__back"><a class="link" href={withBase('/now/')}>&larr; Currently working on</a></p>
+      <div class="mt__kicker">
+        <p class="label label--signal">Now &middot; 01 &middot; MimicTyper v0.1.0</p>
+        <p class="label"><span class="hatch">////////</span></p>
+      </div>
+      <h1 class="mt__title" data-reveal>MimicTyper</h1>
+      <p class="mt__sub" data-reveal style="--i:1">Teaching a computer to type like&nbsp;me.</p>
+
+      <div class="mt__intro">
+        <p class="mt__lede" data-reveal style="--i:2">
+          A Windows app that types a document into Word, Google Docs or any other app the way a person would: with a
+          natural rhythm, pauses to think, and the occasional typo that gets noticed and fixed. Take a few typing tests
+          and it learns your own quirks and reproduces them.
+        </p>
+        <nav class="mt__toc" aria-label="Chapters" data-reveal style="--i:3">
+          <ol>
+            {chapters.map((c) => (
+              <li>
+                <a href={`#${c.id}`}><span class="label label--signal">{c.n}</span>{c.label}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </div>
+    </header>
+
+    <!-- ── 01 live demo ───────────────────────────────── -->
+    <section id="demo" class="ch" aria-labelledby="demo-t">
+      <p class="ch__n label"><span class="label--signal">01</span> Live demo</p>
+      <h2 id="demo-t" class="ch__t">Watch it type</h2>
+
+      <div class="td" data-typing-demo data-text={sentence}>
+        <p class="sr-only">
+          Animated demonstration. The sentence below is typed out with human timing, including typos that are noticed
+          and corrected. The finished sentence reads: {sentence}
+        </p>
+        <p class="td__text" data-td-text aria-hidden="true">{sentence}</p>
+
+        <svg class="td__trace" data-td-trace viewBox="0 0 1000 64" preserveAspectRatio="none" aria-hidden="true">
+          <line class="td__base" x1="0" x2="1000" y1="44" y2="44"></line>
+        </svg>
+
+        <div class="td__bar">
+          <dl class="td__read" aria-live="off">
+            <div><dt class="label">WPM</dt><dd data-td-wpm>00</dd></div>
+            <div><dt class="label">Keys</dt><dd data-td-keys>000</dd></div>
+            <div><dt class="label">Typos</dt><dd data-td-typos>0</dd></div>
+            <div><dt class="label">Fixed</dt><dd data-td-fixed>0</dd></div>
+          </dl>
+          <div class="td__ctl" role="group" aria-label="Typist">
+            <button type="button" class="td__btn" data-td-profile="average" aria-pressed="false">Average typist</button>
+            <button type="button" class="td__btn" data-td-profile="mine" aria-pressed="true">My style</button>
+            <button type="button" class="td__btn td__btn--ghost" data-td-replay>Replay &#8635;</button>
+          </div>
+        </div>
+
+        <p class="td__note">
+          Each tick is one keystroke, as tall as the pause before it. <span class="td__key td__key--typo"></span> a
+          mistake, <span class="td__key td__key--back"></span> a backspace. This is a small JavaScript sketch of the
+          planner; the app itself plans in C++ and types through <code>SendInput</code>. “My style” uses my measured
+          fingerprint, including a habit of hitting S when aiming for A.
+        </p>
+      </div>
+    </section>
+
+    <!-- ── 02 what it does ────────────────────────────── -->
+    <section id="does" class="ch" aria-labelledby="does-t">
+      <p class="ch__n label"><span class="label--signal">02</span> What it does</p>
+      <h2 id="does-t" class="ch__t">A person at the keyboard, not a&nbsp;paste</h2>
+      <p class="ch__lede">
+        Most auto-typers paste in one go or add a random delay between keys. Neither looks human. Real typing has
+        structure, and MimicTyper models it.
+      </p>
+
+      <dl class="feats">
+        {features.map((f, i) => (
+          <div data-reveal style={`--i:${i % 2}`}>
+            <dt>{f.t}</dt>
+            <dd>{f.d}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div class="shots shots--does">
+        <figure class="shot shot--wide" data-reveal>
+          <img src={media('preview-light.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="MimicTyper in its light theme, previewing a formatted document with the typing settings beside it" />
+          <figcaption class="label">Fig. 02 — Light theme, live preview before anything is sent</figcaption>
+        </figure>
+        <figure class="shot shot--small" data-reveal style="--i:1">
+          <img src={media('compact-panel.webp')} width="400" height="176" loading="lazy" decoding="async"
+            alt="The compact floating panel MimicTyper shows while typing, with progress and pause controls" />
+          <figcaption class="label">Fig. 03 — The compact panel while it types into another app</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ── 03 fingerprint ─────────────────────────────── -->
+    <section id="fingerprint" class="ch" aria-labelledby="fp-t">
+      <p class="ch__n label"><span class="label--signal">03</span> Typing fingerprint</p>
+      <h2 id="fp-t" class="ch__t">It learns how you&nbsp;type</h2>
+      <p class="ch__lede">
+        The Practice tab is a minimal typing test. While you type, MimicTyper records every key press and release in a
+        local database and learns your habits: the timing of every letter pair, how long you hold each key, which keys
+        you fumble and what you hit instead, how soon you notice a typo and how you fix it. These are my numbers.
+      </p>
+
+      <ul class="figs" aria-label="My typing fingerprint">
+        {figures.map((f, i) => (
+          <li data-reveal style={`--i:${i}`}>
+            <span class="figs__v">{f.v}<small>{f.u}</small></span>
+            <span class="figs__d">{f.d}</span>
+          </li>
+        ))}
+      </ul>
+
+      <dl class="rows rows--measures">
+        {measures.map((m) => (
+          <div>
+            <dt class="label">{m.k}</dt>
+            <dd class="rows__v">{m.v}</dd>
+            <dd class="rows__n">{m.n}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div class="shots shots--fp">
+        <figure class="shot shot--wide" data-reveal>
+          <img src={media('my-style.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="The My style page: 14 tests, 3,451 keystrokes, 72 wpm average, 97.1% accuracy, a list of typing quirks, a keyboard speed heat map and correction habits" />
+          <figcaption class="label">Fig. 04 — My style: quirks in plain language, a speed heat map, correction habits</figcaption>
+        </figure>
+        <figure class="shot shot--mid" data-reveal style="--i:1">
+          <img src={media('practice-results.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="A practice test result at 65 wpm and 97% accuracy, with a speed graph and what MimicTyper learned from the test" />
+          <figcaption class="label">Fig. 05 — One test’s result and what it taught the model</figcaption>
+        </figure>
+      </div>
+
+      <div class="sub">
+        <h3 class="sub__t">Sub-millisecond key timing</h3>
+        <div class="sub__body">
+          <p>
+            The UI only sees keyboard messages once per rendered frame, about every 16&nbsp;ms. Frame timestamps would
+            round every gap to a multiple of 16&nbsp;ms and make hold times meaningless. A dedicated Raw Input thread
+            with a hidden message-only window stamps each key the moment Windows delivers it, and a matcher pairs those
+            events with the UI’s. Unpaired keys are flagged and weigh less. Keys are recorded only in MimicTyper’s own
+            window, on the Practice tab; no system-wide hook is ever installed.
+          </p>
+          <figure class="quant">
+            <svg viewBox="0 0 1000 150" role="img" aria-labelledby="quant-cap">
+              {gridLines.map((x) => <line class="quant__grid" x1={x} x2={x} y1="14" y2="136" />)}
+              <text class="quant__lab" x="40" y="10">Frame-stamped · 16.7 ms grid</text>
+              {keyTimes.map((t) => {
+                const s = Math.round(t / frame) * frame;
+                return <line class="quant__tick quant__tick--snap" x1={toX(s)} x2={toX(s)} y1="22" y2="62" />;
+              })}
+              <text class="quant__lab quant__lab--sig" x="40" y="88">Raw Input · sub-ms</text>
+              {keyTimes.map((t) => <line class="quant__tick" x1={toX(t)} x2={toX(t)} y1="96" y2="136" />)}
+            </svg>
+            <figcaption id="quant-cap" class="label">
+              The same twelve keystrokes, as the frame loop would stamp them and as Raw Input does
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="sub">
+        <h3 class="sub__t">Grounded in research</h3>
+        <div class="sub__body">
+          <p>
+            The measures come from keystroke-dynamics and text-entry research, mainly the two Aalto University studies:
+            136 million keystrokes from 168,000 desktop typists, and 37,000 mobile typists. Hold time averages about
+            116&nbsp;ms and is stable per person; rollover shows up in roughly a quarter of keystrokes, 40–70% for fast
+            typists; substitution errors dominate; and pauses of about two seconds split writing into bursts, which
+            shaped the natural-breaks model. A single offline web page runs the same test on a phone’s own keyboard, so
+            a separate phone profile can be learned too.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 04 model ───────────────────────────────────── -->
+    <section id="model" class="ch" aria-labelledby="model-t">
+      <p class="ch__n label"><span class="label--signal">04</span> The model</p>
+      <h2 id="model-t" class="ch__t">Fuzzy rules, pulled toward&nbsp;sense</h2>
+      <p class="ch__lede">
+        Nobody types every letter pair often enough to measure it, so the model has to generalise from the pairs it has
+        seen to the ones it hasn’t.
+      </p>
+
+      <div class="eq" aria-label="Model equations">
+        <p><span class="label">Predict</span><code>log Δt = Σ<sub>i</sub> μ<sub>i</sub>(x) · θ<sub>i</sub></code></p>
+        <p><span class="label">Fit</span><code>θ = argmin ‖y − Φθ‖² + λ‖θ − θ<sub>0</sub>‖²</code></p>
+        <p><span class="label">Forget</span><code>w = 2<sup>−age / 120 d</sup></code></p>
+      </div>
+
+      <div class="model">
+        <ol class="model__list">
+          {model.map((m, i) => (
+            <li>
+              <span class="label label--signal">{String(i + 1).padStart(2, '0')}</span>
+              <div>
+                <h3>{m.t}</h3>
+                <p>{m.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <figure class="mf">
+          <svg viewBox="0 0 400 230" role="img" aria-labelledby="mf-cap">
+            <line class="mf__axis" x1="30" x2="390" y1="180" y2="180" />
+            <line class="mf__axis" x1="30" x2="30" y1="30" y2="180" />
+            <text class="mf__t" x="24" y="34" text-anchor="end">1</text>
+            <text class="mf__t" x="24" y="184" text-anchor="end">0</text>
+            <polyline class="mf__set" points="30,40 102,40 174,180" />
+            <polyline class="mf__set mf__set--on" points="102,180 174,40 246,180" />
+            <polyline class="mf__set" points="174,180 246,40 390,40" />
+            <text class="mf__n" x="60" y="30">near</text>
+            <text class="mf__n mf__n--on" x="174" y="30" text-anchor="middle">medium</text>
+            <text class="mf__n" x="318" y="30" text-anchor="middle">far</text>
+            <line class="mf__x" x1="152" x2="152" y1="40" y2="180" />
+            <circle class="mf__dot" cx="152" cy="138" r="3.5" />
+            <circle class="mf__dot mf__dot--on" cx="152" cy="82" r="3.5" />
+            <text class="mf__t" x="160" y="142">0.3 near</text>
+            <text class="mf__t mf__t--on" x="160" y="86">0.7 medium</text>
+            <text class="mf__t" x="210" y="214" text-anchor="middle">reach between keys, in key widths →</text>
+            <text class="mf__t" x="30" y="198" text-anchor="middle">0</text>
+            <text class="mf__t" x="174" y="198" text-anchor="middle">2</text>
+            <text class="mf__t" x="318" y="198" text-anchor="middle">4</text>
+          </svg>
+          <figcaption id="mf-cap" class="label">
+            Fuzzy reach: a 1.7-key stretch is partly near, mostly medium, and both rules contribute to the gap
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ── 05 pipeline ────────────────────────────────── -->
+    <section id="pipeline" class="ch" aria-labelledby="pipe-t">
+      <p class="ch__n label"><span class="label--signal">05</span> Architecture</p>
+      <h2 id="pipe-t" class="ch__t">Import, plan, execute,&nbsp;deliver</h2>
+      <p class="ch__lede">
+        The typing engine knows nothing about the UI, and the UI knows nothing about Win32 or Vulkan. A unit test
+        replays every plan, for every preset and many random seeds, and checks it reproduces the source exactly.
+      </p>
+
+      <ol class="pipe">
+        {pipeline.map((p) => (
+          <li>
+            <span class="pipe__n">{p.n}</span>
+            <h3 class="pipe__t">{p.t}</h3>
+            <p>{p.d}</p>
+            {p.outs && (
+              <ul class="pipe__outs">
+                {p.outs.map((o) => <li>{o}</li>)}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <dl class="rows rows--proj">
+        {projects.map((p) => (
+          <div>
+            <dt><code>{p.k}</code></dt>
+            <dd>{p.v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div class="sub">
+        <h3 class="sub__t">Patterns</h3>
+        <div class="sub__body">
+          <p>
+            Strategy for importers, outputs, timing and typo models; abstract factory for typing styles and platform
+            services; repository for the database; decorator for observed output; builders for documents and plans; MVC
+            for the app; RAII for every Vulkan, GLFW, COM and Box2D resource. The learned “My style” plugs into the
+            planner through the same interfaces as the built-in presets, so the two are interchangeable.
+          </p>
+        </div>
+      </div>
+
+      <div class="sub">
+        <h3 class="sub__t">Laptops with two GPUs</h3>
+        <div class="sub__body">
+          <p>
+            The hardest compatibility problem. Some laptops ship an outdated Vulkan driver, and graphics-switching layers
+            can hide a GPU or stop Vulkan starting. MimicTyper asks the NVIDIA and AMD drivers for the dedicated GPU,
+            tries every GPU in order and makes each draw a test frame before using it, restarts itself with Optimus or
+            AMD switchable-graphics layers disabled if they get in the way, and lets you pick a card with
+            <code>--gpu nvidia</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="sub">
+        <h3 class="sub__t">Testing and release</h3>
+        <div class="sub__body">
+          <p>
+            Tests cover every importer with real Word and Google Docs clipboard HTML, keyboard geometry, planner
+            invariants, GPU ordering, timing accuracy, the database and the fuzzy logic, plus an end-to-end learning
+            test: plans typed in a known style are replayed as practice tests and the model must learn that style back.
+            One PowerShell script builds, runs the suite, and produces a per-user Inno Setup installer, a portable zip
+            and SHA-256 checksums; a GitHub Actions workflow does the same on a version tag.
+          </p>
+          <p class="sub__fig"><span><b>107</b> test cases</span><span><b>~15,000</b> assertions</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 06 stack ───────────────────────────────────── -->
+    <section id="stack" class="ch" aria-labelledby="stack-t">
+      <p class="ch__n label"><span class="label--signal">06</span> Stack</p>
+      <h2 id="stack-t" class="ch__t">Built with</h2>
+      <dl class="rows rows--stack">
+        {stack.map((s) => (
+          <div>
+            <dt class="label">{s.k}</dt>
+            <dd>{s.v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <!-- ── coda ───────────────────────────────────────── -->
+    <section class="coda" aria-label="What's next, responsible use, and references">
+      <div class="coda__col">
+        <h2 class="label label--signal">What’s next</h2>
+        <ul class="coda__next">
+          {next.map((n) => <li>{n}</li>)}
+        </ul>
+      </div>
+      <div class="coda__col">
+        <h2 class="label label--signal">Use responsibly</h2>
+        <p class="coda__resp">
+          MimicTyper sends real keystrokes to whatever window is focused. It was built as an engineering study of how
+          people type. Respect the rules of any platform, school or employer where you run it.
+        </p>
+      </div>
+      <div class="coda__col">
+        <h2 class="label label--signal">Documentation</h2>
+        <ul class="coda__links">
+          {docs.map((d) => <li><a class="link" href={d.h} rel="noopener">{d.t} &#8599;</a></li>)}
+        </ul>
+      </div>
+      <div class="coda__col">
+        <h2 class="label label--signal">Research</h2>
+        <ul class="coda__refs">
+          {research.map((r) => <li><a href={r.h} rel="noopener">{r.t}</a></li>)}
+        </ul>
+      </div>
+    </section>
+
+    <footer class="end">
+      <p class="end__t">Free and open source, GPL-3.0.</p>
+      <div class="end__cta">
+        <a class="btn btn--primary" href={release} rel="noopener">
+          <span class="btn__lines" aria-hidden="true"></span>
+          <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
+          <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
+          <span class="btn__txt">Download v0.1.0 &#8599;</span>
+        </a>
+        <a class="link" href={repo} rel="noopener">Source on GitHub &#8599;</a>
+        <a class="link" href={withBase('/now/')}>&larr; Currently working on</a>
+      </div>
+    </footer>
+  </main>
+</Base>
+
+<script>
+  import '../../scripts/typing-demo.js';
+</script>
+
+<style>
+  .mt {
+    padding: calc(var(--header-h) + 3rem) var(--gutter) 6rem;
+  }
+  .mt ol,
+  .mt ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* ── head ── */
+  .mt__kicker {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+  }
+  .mt__title {
+    font-family: var(--name);
+    font-weight: 800;
+    text-transform: none;
+    font-size: clamp(3.2rem, 11vw, 11rem);
+    line-height: 0.86;
+    letter-spacing: -0.025em;
+    margin-top: clamp(1.5rem, 5vh, 3.5rem);
+  }
+  .mt__sub {
+    font-weight: 250;
+    font-size: clamp(1.5rem, 3.6vw, 3.2rem);
+    line-height: 1.1;
+    color: var(--text-2);
+    max-width: none;
+    margin-top: 0.6rem;
+  }
+  .mt__intro {
+    display: grid;
+    gap: 2.5rem;
+    margin-top: clamp(2.5rem, 7vh, 5rem);
+  }
+  .mt__lede {
+    font-size: clamp(1.05rem, 1.3vw, 1.25rem);
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text);
+    max-width: 40ch;
+  }
+  .mt__toc ol {
+    border-top: 1px solid var(--rule);
+  }
+  .mt__toc a {
+    display: flex;
+    gap: 1.1rem;
+    align-items: baseline;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--rule-soft);
+    color: var(--text-2);
+    font-size: 0.95rem;
+    transition: color 0.2s, padding 0.25s var(--ease);
+  }
+  .mt__toc a:hover,
+  .mt__toc a:focus-visible {
+    color: var(--text);
+    padding-left: 0.4rem;
+  }
+
+  /* ── chapter grammar: number label in a narrow column, everything else
+        in the wide one ── */
+  .ch {
+    margin-top: clamp(6rem, 16vh, 11rem);
+    scroll-margin-top: calc(var(--header-h) + 1rem);
+  }
+  .ch__n {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+  }
+  .ch__n span {
+    margin-right: 0.8em;
+  }
+  .ch__t {
+    font-family: var(--name);
+    font-weight: 800;
+    text-transform: none;
+    font-size: clamp(2.2rem, 5.6vw, 5.6rem);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    margin: clamp(1.2rem, 3vh, 2rem) 0 0;
+  }
+  .ch__lede {
+    margin-top: 1.6rem;
+    font-size: clamp(1.02rem, 1.2vw, 1.15rem);
+    font-weight: 300;
+    line-height: 1.75;
+    color: var(--text-2);
+    max-width: 58ch;
+  }
+  @media (min-width: 64rem) {
+    .mt__intro {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+      gap: clamp(3rem, 8vw, 9rem);
+      align-items: start;
+    }
+    .ch {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+      column-gap: clamp(2rem, 4vw, 4rem);
+    }
+    .ch > * {
+      grid-column: 2;
+    }
+    .ch > .ch__n {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+    .ch > .ch__t {
+      margin-top: 0;
+    }
+  }
+
+  /* ── 01 live demo ── */
+  .td {
+    margin-top: clamp(2rem, 5vh, 3.5rem);
+  }
+  .td__text {
+    font-weight: 300;
+    font-size: clamp(1.45rem, 3.1vw, 2.9rem);
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--text);
+    max-width: 32ch;
+    min-height: calc(1.3em * 4);
+  }
+  .td__text :global(.td__typo) {
+    color: var(--signal);
+    text-decoration: underline 2px var(--signal-line);
+    text-underline-offset: 0.18em;
+  }
+  .td__text :global(.td__caret) {
+    display: inline-block;
+    width: 0.09em;
+    height: 1em;
+    margin-left: 0.04em;
+    vertical-align: -0.12em;
+    background: var(--signal);
+  }
+  .td__text :global(.td__caret--rest) {
+    animation: td-blink 1.05s steps(1) infinite;
+  }
+  @keyframes td-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  .td__trace {
+    display: block;
+    width: 100%;
+    height: 4.5rem;
+    margin-top: 2.2rem;
+    overflow: visible;
+  }
+  .td__trace :global(.td__base) {
+    stroke: var(--rule-strong);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .td__trace :global(.td__tick) {
+    stroke: var(--text-2);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .td__trace :global(.td__tick--typo) {
+    stroke: var(--signal);
+    stroke-width: 2;
+  }
+  .td__trace :global(.td__tick--back) {
+    stroke: var(--signal-line);
+  }
+  .td__bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1.5rem 2rem;
+    margin-top: 1.4rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .td__read {
+    display: flex;
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+  }
+  .td__read dd {
+    font-family: var(--mono);
+    font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    margin-top: 0.2rem;
+  }
+  .td__read div:first-child dd {
+    color: var(--signal);
+  }
+  .td__ctl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .td__btn {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    background: none;
+    border: 1px solid var(--rule);
+    padding: 0.7rem 1rem;
+    min-height: 44px;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .td__btn:hover,
+  .td__btn:focus-visible {
+    color: var(--text);
+    border-color: var(--rule-strong);
+  }
+  .td__btn[aria-pressed='true'] {
+    color: var(--text);
+    border-color: var(--signal);
+  }
+  .td__btn--ghost {
+    border-color: transparent;
+  }
+  .td__note {
+    margin-top: 1.4rem;
+    font-size: 0.88rem;
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text-3);
+    max-width: 66ch;
+  }
+  .td__key {
+    display: inline-block;
+    width: 2px;
+    height: 0.9em;
+    vertical-align: -0.1em;
+    background: var(--signal);
+  }
+  .td__key--back {
+    background: var(--signal-line);
+    vertical-align: -0.45em;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: var(--text);
+  }
+
+  /* ── 02 features ── */
+  .feats {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    display: grid;
+    gap: 0 clamp(2rem, 4vw, 4rem);
+  }
+  .feats div {
+    padding: 1.3rem 0 1.4rem;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .feats dt {
+    font-family: var(--name);
+    font-weight: 600;
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+  .feats dd {
+    margin-top: 0.45rem;
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text-2);
+    max-width: 48ch;
+  }
+  @media (min-width: 48rem) {
+    .feats {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ── screenshots: one large, one smaller and offset ── */
+  .shots {
+    margin-top: clamp(3rem, 8vh, 5rem);
+    display: grid;
+    gap: 2.5rem;
+  }
+  .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.5);
+  }
+  .shot figcaption {
+    margin-top: 0.8rem;
+  }
+  .shot--small {
+    max-width: 25rem;
+  }
+  @media (min-width: 64rem) {
+    .shots {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      gap: clamp(2rem, 4vw, 4rem);
+      align-items: end;
+      margin-right: calc(var(--gutter) * -1);
+    }
+    .shots--fp {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+    }
+    .shots--fp .shot--mid {
+      margin-top: clamp(6rem, 18vh, 12rem);
+    }
+  }
+
+  /* ── 03 figures ── */
+  .figs {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem clamp(1.5rem, 3vw, 3rem);
+  }
+  .figs li {
+    border-top: 1px solid var(--rule);
+    padding-top: 1rem;
+  }
+  .figs__v {
+    display: block;
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2.8rem, 6vw, 5.4rem);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .figs__v small {
+    font-size: 0.36em;
+    font-weight: 500;
+    color: var(--signal);
+    margin-left: 0.15em;
+    letter-spacing: 0;
+  }
+  .figs__d {
+    display: block;
+    margin-top: 0.5rem;
+    font-weight: 300;
+    color: var(--text-2);
+    line-height: 1.5;
+    max-width: 18ch;
+  }
+  @media (min-width: 64rem) {
+    .figs {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  /* thin-ruled rows: label, value, note */
+  .rows {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .rows div {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 0.25rem 1.25rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--rule-soft);
+    align-items: baseline;
+  }
+  .rows dd {
+    color: var(--text-2);
+    font-weight: 300;
+    line-height: 1.6;
+  }
+  .rows__v {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--text) !important;
+  }
+  .rows__n {
+    grid-column: 2;
+    font-size: 0.92rem;
+  }
+  @media (min-width: 48rem) {
+    .rows--measures div {
+      grid-template-columns: 10rem 8rem 1fr;
+    }
+    .rows--measures .rows__n {
+      grid-column: 3;
+    }
+    .rows--proj div {
+      grid-template-columns: 13rem 1fr;
+    }
+    .rows--stack div {
+      grid-template-columns: 10rem 1fr;
+    }
+  }
+  .rows--stack dd {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+
+  /* sub-sections: small heading left, text right */
+  .sub {
+    margin-top: clamp(3.5rem, 9vh, 6rem);
+    display: grid;
+    gap: 1rem;
+  }
+  .sub__t {
+    font-family: var(--name);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: clamp(1.25rem, 1.8vw, 1.6rem);
+  }
+  .sub__body p {
+    font-weight: 300;
+    line-height: 1.75;
+    color: var(--text-2);
+    max-width: 62ch;
+  }
+  .sub__body p + p {
+    margin-top: 1rem;
+  }
+  @media (min-width: 64rem) {
+    .sub {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 6fr);
+      gap: clamp(2rem, 4vw, 4rem);
+    }
+  }
+  .sub__fig {
+    margin-top: 2rem !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2.5rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-3) !important;
+  }
+  .sub__fig b {
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2.2rem, 4vw, 3.4rem);
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin-right: 0.3em;
+  }
+
+  /* quantisation figure */
+  .quant {
+    margin-top: 2.2rem;
+  }
+  .quant svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .quant__grid {
+    stroke: var(--rule-soft);
+    stroke-width: 1;
+  }
+  .quant__tick {
+    stroke: var(--signal);
+    stroke-width: 2;
+  }
+  .quant__tick--snap {
+    stroke: var(--text-3);
+  }
+  .quant__lab {
+    font-family: var(--mono);
+    font-size: 17px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    fill: var(--text-3);
+  }
+  .quant__lab--sig {
+    fill: var(--signal);
+  }
+  .quant figcaption,
+  .mf figcaption {
+    margin-top: 0.8rem;
+  }
+
+  /* ── 04 model ── */
+  .eq {
+    margin-top: clamp(2rem, 5vh, 3rem);
+    border-top: 1px solid var(--rule-soft);
+    border-bottom: 1px solid var(--rule-soft);
+    padding: 1.2rem 0;
+    display: grid;
+    gap: 0.7rem;
+  }
+  .eq p {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    align-items: baseline;
+    max-width: none;
+  }
+  .eq code {
+    font-size: clamp(0.92rem, 1.6vw, 1.3rem);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .model {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    display: grid;
+    gap: 3rem;
+  }
+  .model__list li {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    gap: 0.75rem;
+    padding: 1.15rem 0 1.25rem;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .model__list h3 {
+    font-family: var(--name);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 1.15rem;
+  }
+  .model__list p {
+    margin-top: 0.4rem;
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text-2);
+  }
+  .mf svg {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    height: auto;
+  }
+  .mf__axis {
+    stroke: var(--rule-strong);
+  }
+  .mf__set {
+    fill: none;
+    stroke: var(--text-3);
+    stroke-width: 1.5;
+  }
+  .mf__set--on {
+    stroke: var(--signal);
+    stroke-width: 2;
+  }
+  .mf__x {
+    stroke: var(--text-2);
+    stroke-dasharray: 3 4;
+  }
+  .mf__dot {
+    fill: var(--text-2);
+  }
+  .mf__dot--on {
+    fill: var(--signal);
+  }
+  .mf__n,
+  .mf__t {
+    font-family: var(--mono);
+    font-size: 11px;
+    fill: var(--text-3);
+  }
+  .mf__n {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .mf__n--on,
+  .mf__t--on {
+    fill: var(--signal);
+  }
+  @media (min-width: 64rem) {
+    .model {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      gap: clamp(2.5rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .mf {
+      position: sticky;
+      top: calc(var(--header-h) + 2rem);
+    }
+  }
+
+  /* ── 05 pipeline: four stages on one rule, arrows between ── */
+  .pipe {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    display: grid;
+    gap: 2rem;
+  }
+  .pipe > li {
+    position: relative;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--rule);
+  }
+  .pipe > li::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--signal);
+  }
+  .pipe__n {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    color: var(--text-3);
+  }
+  .pipe__t {
+    font-family: var(--name);
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: -0.01em;
+    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+    margin-top: 0.3rem;
+  }
+  .pipe p {
+    margin-top: 0.6rem;
+    font-weight: 300;
+    line-height: 1.65;
+    color: var(--text-2);
+    font-size: 0.95rem;
+  }
+  .pipe__outs {
+    margin-top: 0.6rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--text-2);
+  }
+  .pipe__outs li {
+    padding: 0.35rem 0 0.35rem 1.1rem;
+    position: relative;
+  }
+  .pipe__outs li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--signal);
+  }
+  @media (min-width: 56rem) {
+    .pipe {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+    }
+    .pipe > li {
+      padding-right: 1.5rem;
+    }
+    /* the arrowhead at the end of each stage's segment */
+    .pipe > li:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: -4px;
+      right: 0;
+      border-left: 7px solid var(--rule-strong);
+      border-top: 3.5px solid transparent;
+      border-bottom: 3.5px solid transparent;
+    }
+  }
+  .rows--proj code {
+    font-size: 0.82rem;
+  }
+
+  /* ── coda ── */
+  .coda {
+    margin-top: clamp(7rem, 18vh, 12rem);
+    display: grid;
+    gap: 3rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 2rem;
+  }
+  .coda h2 {
+    margin-bottom: 1rem;
+  }
+  .coda__next li,
+  .coda__refs li {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--rule-soft);
+    font-weight: 300;
+    line-height: 1.55;
+    color: var(--text-2);
+    font-size: 0.95rem;
+  }
+  .coda__refs a {
+    color: var(--text-2);
+    transition: color 0.2s;
+  }
+  .coda__refs a:hover,
+  .coda__refs a:focus-visible {
+    color: var(--signal);
+  }
+  .coda__resp {
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text);
+    font-size: 1.05rem;
+  }
+  .coda__links li {
+    padding: 0.35rem 0;
+  }
+  @media (min-width: 48rem) {
+    .coda {
+      grid-template-columns: 1fr 1fr;
+      gap: 3.5rem clamp(2rem, 5vw, 5rem);
+    }
+  }
+  @media (min-width: 80rem) {
+    .coda {
+      grid-template-columns: 5fr 4fr 3fr 5fr;
+    }
+  }
+
+  .end {
+    margin-top: clamp(6rem, 14vh, 9rem);
+  }
+  .end__t {
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2rem, 5vw, 4.6rem);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    max-width: none;
+  }
+  .end__cta {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td__text :global(.td__caret--rest) {
+      animation: none;
+    }
+    .mt__toc a {
+      transition: none;
+    }
+  }
+</style>

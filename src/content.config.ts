@@ -41,4 +41,33 @@ const work = defineCollection({
   }),
 });
 
-export const collections = { work };
+/**
+ * What Kristian is building right now: the /now/ page lists these, the
+ * first (lowest order) as the featured project. A project with a bespoke
+ * write-up page names it in `writeup`.
+ */
+const now = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/now' }),
+  schema: z.object({
+    title: z.string(),
+    /** one sentence: what it is */
+    pitch: z.string(),
+    /** a short paragraph under the pitch */
+    summary: z.string(),
+    /** e.g. "v0.1.0 · public release" */
+    status: z.string(),
+    order: z.number(),
+    /** technical metadata, rendered as label/value rows */
+    facts: z.array(z.object({ label: z.string(), value: z.string() })),
+    /** a genuine screenshot, base-relative into public/ */
+    shot: z
+      .object({ src: z.string(), alt: z.string(), caption: z.string(), width: z.number(), height: z.number() })
+      .optional(),
+    /** base-relative path of the project's write-up page, if it has one */
+    writeup: z.string().optional(),
+    repo: z.string().url().optional(),
+    download: z.object({ label: z.string(), href: z.string().url() }).optional(),
+  }),
+});
+
+export const collections = { work, now };
