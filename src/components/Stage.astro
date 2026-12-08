@@ -10,6 +10,9 @@ const concreteUrl = existsSync(concreteFile) ? withBase('/textures/concrete.jpg'
 ---
 
 <div class="stage" aria-hidden="true">
+  <!-- where the octree zone of the wall lands; the scene places the whole
+       wall around this box, so CSS owns the composition -->
+  <div class="stage__zone" data-oct-zone></div>
   <canvas class="stage__canvas" data-oct-canvas data-concrete-url={concreteUrl}></canvas>
   <img class="stage__poster" src={poster} alt="" width="1200" height="1200" hidden data-oct-poster />
 </div>
@@ -27,6 +30,30 @@ const concreteUrl = existsSync(concreteFile) ? withBase('/textures/concrete.jpg'
     z-index: 0;
     pointer-events: none;
     /* behind page content, above the body ground */
+  }
+  .stage__zone {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(64vmin, 44rem);
+    aspect-ratio: 1;
+    transform: translate(6%, -50%);
+    pointer-events: none;
+  }
+  /* phones, portrait: the zone takes the band above the name */
+  @media (max-width: 63.99rem) and (orientation: portrait) {
+    .stage__zone {
+      left: 50%;
+      top: calc(var(--header-h) + 2.5rem);
+      width: min(74vw, 34svh);
+      transform: translateX(-46%);
+    }
+  }
+  @media (max-width: 63.99rem) and (orientation: landscape) {
+    .stage__zone {
+      width: min(60vmin, 20rem);
+      transform: translate(20%, -50%);
+    }
   }
   .stage__canvas,
   .stage__poster {

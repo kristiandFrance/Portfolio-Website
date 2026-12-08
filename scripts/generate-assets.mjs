@@ -15,7 +15,8 @@ import path from 'node:path';
 import * as fontkit from 'fontkit';
 import wawoff2 from 'wawoff2';
 import { Resvg } from '@resvg/resvg-js';
-import { BuildLayouts, LayoutBlocks, BlocksToSoup, buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
+import { buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
+import { BuildWallBlocks, BuildZoneDepths, ZoneSoup } from '../src/lib/architecture.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
@@ -31,8 +32,9 @@ const SOFT = '#837c75';
 /* Octree → projected line segments                              */
 /* ------------------------------------------------------------- */
 
-// the first layout of the architecture, as the live scene settles on it
-const { positions, triCount } = BlocksToSoup(LayoutBlocks(BuildLayouts(6)[0]));
+// the zone's first layout, as the live scene settles on it
+const wallBlocks = BuildWallBlocks();
+const { positions, triCount } = ZoneSoup(wallBlocks, BuildZoneDepths(wallBlocks, 7)[0]);
 const { levels, totalNodes } = buildOctree(positions, triCount, MAX_LEVEL);
 
 // match the scene's resting pose: Euler XYZ (0.32, yaw, -0.06)

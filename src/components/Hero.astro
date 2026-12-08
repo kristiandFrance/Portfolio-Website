@@ -5,7 +5,6 @@ const poster = withBase('/poster-octree.svg');
 
 <section id="top" class="scene hero" data-oct-state="hero" aria-label="Introduction">
   <div class="scene__stage">
-    <div class="oct-anchor hero__anchor" data-oct-anchor="hero" aria-hidden="true"></div>
 
     <!-- construction lines: a left datum with registration crosses and ticks -->
     <div class="hero__datum" aria-hidden="true">
@@ -67,23 +66,19 @@ const poster = withBase('/poster-octree.svg');
 </section>
 
 <style>
-  /* ── the object: large, on the right, bleeding toward the edge ── */
-  .hero__anchor {
-    left: 50%;
-    top: 50%;
-    transform: translate(1%, -50%);
-    --aw: min(68vmin, 46rem);
-  }
-
   /* darkens the left of the stage under the copy; the 3D wall already
      falls off there, this makes the name's ground certain */
   .hero__scrim {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
     z-index: -1;
     pointer-events: none;
     background:
-      linear-gradient(90deg, rgba(9, 9, 9, 0.88) 0%, rgba(9, 9, 9, 0.6) 32%, rgba(9, 9, 9, 0) 58%),
+      linear-gradient(90deg, rgba(9, 9, 9, 0.85) 0%, rgba(9, 9, 9, 0.55) 34%, rgba(9, 9, 9, 0) 56%),
       linear-gradient(0deg, rgba(9, 9, 9, 0.7) 0%, rgba(9, 9, 9, 0) 22%);
   }
 
@@ -333,9 +328,6 @@ const poster = withBase('/poster-octree.svg');
     }
   }
   @media (max-width: 63.99rem) and (orientation: landscape) {
-    .hero__anchor {
-      --aw-m: min(44vmin, 15rem);
-    }
     .hero__readout {
       position: static;
       margin-top: 1.5rem;

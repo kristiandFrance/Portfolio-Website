@@ -12,9 +12,9 @@ procedural (generated in code at runtime):
 
 | What | Where it comes from |
 | --- | --- |
-| Concrete texture on the block cluster and the relief wall | `src/scripts/concrete-texture.js` (procedural, drawn into a canvas) |
-| Amber glow behind the octree | Radial gradient drawn into a canvas in `src/scripts/octree-scene.js` |
-| Block layouts, octree, swarm | `src/lib/octree-build.js` and `src/scripts/octree-scene.js` |
+| Concrete texture on the architecture wall | `src/scripts/concrete-texture.js` (procedural, drawn into a canvas) |
+| Amber glow on the wall behind the octree | Radial gradient drawn into a canvas in `src/scripts/octree-scene.js` |
+| Wall, juts, octree, swarm | `src/lib/architecture.js`, `src/lib/octree-build.js`, `src/scripts/octree-scene.js` |
 
 The only AI-generated input to this redesign is the **design mockup** the
 layout is modelled on. It is a reference image only and is not in the repo.
@@ -27,7 +27,7 @@ the procedural version.
 
 | Path | What it is | Used by | Status |
 | --- | --- | --- | --- |
-| `public/textures/concrete.jpg` | Seamless, tileable cast-concrete texture, square, 512 to 1024 px, flat and evenly lit. Mapped triplanar onto every concrete block. | `src/components/Stage.astro` passes it to the scene | Empty: procedural concrete in use |
+| `public/textures/concrete.jpg` | Seamless, tileable cast-concrete texture, square, 512 to 1024 px, flat and evenly lit. Mapped triplanar onto every block of the wall. | `src/components/Stage.astro` passes it to the scene | Empty: procedural concrete in use |
 
 ## Planned prompts
 
