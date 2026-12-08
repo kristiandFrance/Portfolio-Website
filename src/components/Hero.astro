@@ -3,32 +3,59 @@ import { SITE, withBase } from '../lib/site';
 const poster = withBase('/poster-octree.svg');
 ---
 
-<section id="top" class="scene" data-oct-state="hero" aria-label="Introduction">
+<section id="top" class="scene hero" data-oct-state="hero" aria-label="Introduction">
   <div class="scene__stage">
-    <div class="oct-anchor hero__anchor" data-oct-anchor="hero" aria-hidden="true"></div>
-    <div class="hero__brackets" aria-hidden="true">
-      <p class="label brk">Systems, engines and the things underneath games</p>
-      <p class="label brk hero__brk-r">Auckland, New Zealand &middot; open to work</p>
+
+    <!-- construction lines: a left datum with registration crosses and ticks -->
+    <div class="hero__datum" aria-hidden="true">
+      <i class="hero__cross hero__cross--top"></i>
+      <i class="hero__cross hero__cross--bot"></i>
     </div>
+    <i class="hero__rule-top" aria-hidden="true"></i>
+
+    <div class="hero__brackets">
+      <p class="label hero__brk-l">
+        <span class="sig">[</span> Systems, engines and the things underneath games &amp; interactive
+        <span class="sig">]</span>
+      </p>
+      <p class="label hero__brk-r">
+        <span class="sig">[</span> Auckland, New Zealand &middot; Open to work <i class="sq"></i>
+      </p>
+    </div>
+
+    <dl class="label hero__spec" aria-label="Octree statistics">
+      <div><dt>Procedural octree</dt><dd class="sig">]</dd></div>
+      <div><dt>Depth:</dt><dd>04</dd></div>
+      <div><dt>Nodes:</dt><dd data-oct-nodes>842</dd></div>
+      <div><dt>Layout:</dt><dd data-oct-layout>01 / 06</dd></div>
+      <i class="sq hero__spec-sq" aria-hidden="true"></i>
+    </dl>
+
     <p class="label hero__readout" data-oct-readout data-stage-head aria-live="off">Sparse voxel octree</p>
   </div>
 
   <div class="step hero__step" data-step="0">
+    <!-- keeps the copy's ground quiet so nothing competes with the name -->
+    <div class="hero__scrim" aria-hidden="true"></div>
     <div class="hero__body">
-      <p class="label">Software Engineer</p>
-      <h1>Kristian<br />de&nbsp;<span class="gold">France</span></h1>
+      <h1 class="hero__name">
+        <span class="hero__line">Kristian</span>
+        <span class="hero__line">De&nbsp;<span class="gold">France</span></span>
+      </h1>
+      <p class="hero__role"><span>Software Engineer</span><i aria-hidden="true"></i></p>
       <p class="hero__sub">
         Four years in C++ and C#. Engine systems, AI navigation and a shipped Steam title &mdash;
-        the object beside this is a real sparse voxel octree, built in your browser.
+        the object beside this is a real sparse voxel octree, built in your browser around
+        architecture that rebuilds itself.
       </p>
       <div class="hero__cta">
-        <a class="btn btn--primary" href="#work">
+        <a class="btn btn--primary hero__enter" href="#work">
           <span class="btn__lines" aria-hidden="true"></span>
           <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
           <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
-          <span class="btn__txt">Enter the work</span>
+          <span class="btn__txt">Enter the work <span class="sig" aria-hidden="true">&rarr;</span></span>
         </a>
-        <a class="link" href={`mailto:${SITE.email}`}>Email &rarr;</a>
+        <a class="link hero__email" href={`mailto:${SITE.email}`}>Email &darr;</a>
       </div>
     </div>
   </div>
@@ -39,19 +66,65 @@ const poster = withBase('/poster-octree.svg');
 </section>
 
 <style>
-  .hero__anchor {
-    left: 52%;
-    top: 46%;
-    transform: translate(-10%, -50%);
-    --aw: min(46vmin, 34rem);
+  /* darkens the left of the stage under the copy; the 3D wall already
+     falls off there, this makes the name's ground certain */
+  .hero__scrim {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(9, 9, 9, 0.94) 0%, rgba(9, 9, 9, 0.8) 30%, rgba(9, 9, 9, 0.35) 46%, rgba(9, 9, 9, 0) 60%),
+      linear-gradient(0deg, rgba(9, 9, 9, 0.7) 0%, rgba(9, 9, 9, 0) 22%);
   }
-  .hero__step {
-    align-content: end;
-    padding-bottom: 5.5rem;
+
+  /* ── construction lines ── */
+  .hero__datum {
+    position: absolute;
+    left: calc(var(--gutter) * 0.45);
+    top: calc(var(--header-h) + 0.6rem);
+    bottom: 3.2rem;
+    width: 1px;
+    pointer-events: none;
   }
+  .hero__cross {
+    position: absolute;
+    left: 50%;
+    width: 1.5rem;
+    height: 1.5rem;
+    transform: translate(-50%, -50%);
+    background:
+      linear-gradient(var(--signal), var(--signal)) center / 100% 1px no-repeat,
+      linear-gradient(var(--signal), var(--signal)) center / 1px 100% no-repeat;
+  }
+  .hero__cross--top {
+    top: 0.6rem;
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .hero__cross--bot {
+    top: 100%;
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+  .hero__rule-top {
+    position: absolute;
+    top: var(--header-h);
+    left: var(--gutter);
+    width: min(52vw, 52rem);
+    height: 1px;
+    background: linear-gradient(90deg, var(--rule), transparent);
+    pointer-events: none;
+  }
+
+  /* ── annotations ── */
   .hero__brackets {
     position: absolute;
-    top: calc(var(--header-h) + 1.5rem);
+    top: calc(var(--header-h) + 1.6rem);
     left: var(--gutter);
     right: var(--gutter);
     display: flex;
@@ -59,52 +132,168 @@ const poster = withBase('/poster-octree.svg');
     gap: 2rem;
   }
   .hero__brackets p {
-    max-width: 22ch;
+    max-width: 24ch;
     margin: 0;
+    color: var(--text-3);
+    font-size: 0.625rem;
   }
   .hero__brk-r {
     text-align: right;
+    max-width: 20ch;
   }
-  .hero__body {
-    max-width: 34rem;
+  .sig {
+    color: var(--signal);
   }
-  h1 {
-    margin: 0.6rem 0 1.25rem;
+  .sq {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: 0.5em;
+    background: var(--signal);
+    vertical-align: 0.05em;
   }
-  .hero__sub {
-    color: var(--text-2);
-    font-size: 1.02rem;
-    max-width: 40ch;
+
+  .hero__spec {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 2.6rem;
+    display: grid;
+    gap: 0.25rem;
+    min-width: 11rem;
+    padding-right: 1.1rem;
+    border-right: 1px solid var(--rule);
+    color: var(--text-3);
+    font-size: 0.625rem;
   }
-  .hero__cta {
-    margin-top: 2rem;
+  .hero__spec div {
     display: flex;
-    align-items: center;
-    gap: 1.75rem;
-    flex-wrap: wrap;
+    gap: 0.6em;
   }
+  .hero__spec dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero__spec-sq {
+    position: absolute;
+    right: -0.9rem;
+    bottom: -0.6rem;
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
   .hero__readout {
     position: absolute;
     left: var(--gutter);
     bottom: 1.6rem;
     border-top: 1px solid var(--rule);
     padding-top: 0.7rem;
-    min-width: 17rem;
+    min-width: min(30rem, 40vw);
+    color: var(--text-3);
   }
+
+  /* ── the name: the one thing you remember ── */
+  .hero__step {
+    align-content: center;
+    padding-top: calc(var(--header-h) + 7rem);
+    padding-bottom: 6rem;
+  }
+  .hero__body {
+    max-width: 60rem;
+  }
+  .hero__name {
+    display: grid;
+    margin: 0;
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(3.1rem, 8.6vw, 10.5rem);
+    line-height: 0.84;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    text-wrap: nowrap;
+  }
+  .hero__name .gold {
+    color: var(--signal);
+  }
+
+  .hero__role {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    max-width: none;
+    margin: clamp(1.1rem, 2.4vh, 1.8rem) 0 clamp(1rem, 2.2vh, 1.6rem);
+    font-family: var(--mono);
+    font-size: clamp(0.85rem, 1.25vw, 1.3rem);
+    letter-spacing: 0.48em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .hero__role i {
+    flex: 0 1 18rem;
+    height: 1px;
+    background: var(--rule-strong);
+  }
+
+  /* body copy is a reading face; mono is kept for labels and metadata */
+  .hero__sub {
+    color: var(--text-2);
+    font-family: var(--body);
+    font-weight: 300;
+    font-size: clamp(1rem, 1.05vw, 1.12rem);
+    line-height: 1.8;
+    max-width: 46ch;
+  }
+  .hero__cta {
+    margin-top: clamp(2rem, 4.6vh, 3.25rem);
+    display: flex;
+    align-items: center;
+    gap: 2.75rem;
+    flex-wrap: wrap;
+  }
+  .hero__enter {
+    padding: 1.05rem 2.6rem;
+    min-height: 54px;
+    font-size: 0.78rem;
+    border: 1px solid var(--signal);
+  }
+  .hero__enter .btn__lines {
+    border: 0;
+  }
+  .hero__email {
+    color: var(--text);
+    font-size: 0.78rem;
+  }
+
   .hero__poster {
     width: 60vmin;
     margin: 2rem auto;
     opacity: 0.5;
   }
 
-  @media (max-width: 63.99rem) {
-    .hero__brackets {
-      display: none;
+  /* short laptops: tighten the stack so everything fits one screen */
+  @media (orientation: landscape) and (max-height: 820px) {
+    .hero__step {
+      padding-top: calc(var(--header-h) + 5.5rem);
+      padding-bottom: 4.5rem;
+    }
+    .hero__name {
+      font-size: clamp(3rem, min(8.2vw, 16vh), 9rem);
     }
   }
-  /* phones, portrait: the readout becomes the chapter head, the object
-     takes the band under it, and the name sits centred on the bottom
-     edge — the one screen that should read as a title card */
+
+  @media (max-width: 63.99rem) {
+    .hero__brackets,
+    .hero__spec,
+    .hero__datum,
+    .hero__rule-top {
+      display: none;
+    }
+    .hero__scrim {
+      background: linear-gradient(0deg, rgba(9, 9, 9, 0.92) 0%, rgba(9, 9, 9, 0.55) 45%, rgba(9, 9, 9, 0) 70%);
+    }
+  }
+  /* phones, portrait: the readout is the chapter head, the object takes
+     the band under it, and the name owns the bottom of the screen,
+     left-aligned and still the biggest thing on it */
   @media (max-width: 63.99rem) and (orientation: portrait) {
     .hero__readout {
       top: calc(var(--header-h) + 0.75rem);
@@ -112,58 +301,61 @@ const poster = withBase('/poster-octree.svg');
       bottom: auto;
       min-width: 0;
     }
-    .hero__body {
-      margin-inline: auto;
-      display: grid;
-      justify-items: center;
-      text-align: center;
+    .hero__step {
+      align-content: end;
+      padding-top: calc(var(--header-h) + 5rem);
+      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
     }
-    h1 {
-      font-size: clamp(2.6rem, 12.4vw, 4.25rem);
-      margin: 0.5rem 0 1rem;
+    .hero__name {
+      font-size: clamp(3rem, 17vw, 6.5rem);
+    }
+    .hero__role {
+      letter-spacing: 0.3em;
+      font-size: 0.74rem;
+      gap: 1rem;
+      white-space: nowrap;
+    }
+    .hero__role i {
+      flex: 1 1 2rem;
     }
     .hero__sub {
-      margin-inline: auto;
-      max-width: 34ch;
+      font-size: 0.82rem;
+      max-width: 40ch;
     }
     .hero__cta {
-      justify-content: center;
-      margin-top: 1.6rem;
+      gap: 1.75rem;
+      margin-top: 1.4rem;
     }
-    .hero__step {
-      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+    .hero__enter {
+      padding: 0.9rem 1.6rem;
     }
   }
   @media (max-width: 63.99rem) and (orientation: landscape) {
-    .hero__anchor {
-      --aw-m: min(44vmin, 15rem);
-    }
     .hero__readout {
       position: static;
       margin-top: 1.5rem;
     }
     .hero__step {
       align-content: start;
+      padding-top: 1.5rem;
       padding-bottom: 3rem;
     }
-  }
-  @media (orientation: landscape) and (max-height: 700px) {
-    .hero__anchor {
-      --aw: min(36vmin, 21rem);
-    }
-    .hero__brackets {
-      display: none;
+    .hero__name {
+      font-size: clamp(2.6rem, 9vw, 5rem);
     }
   }
 </style>
 
 <script>
-  import { initOctree } from '../scripts/octree-scene.js';
+  import { InitOctree } from '../scripts/octree-scene.js';
 
   const canvas = document.querySelector('[data-oct-canvas]');
   const posterEl = document.querySelector('[data-oct-poster]');
 
-  function webglOK() {
+  /**
+   * Reports whether this browser can create a WebGL context at all.
+   */
+  function WebglOk() {
     try {
       const c = document.createElement('canvas');
       return !!(c.getContext('webgl2') || c.getContext('webgl'));
@@ -172,16 +364,19 @@ const poster = withBase('/poster-octree.svg');
     }
   }
 
-  const ready = () => document.dispatchEvent(new CustomEvent('octree:ready'));
+  /**
+   * Tells the preloader the scene is ready to be revealed.
+   */
+  const Ready = () => document.dispatchEvent(new CustomEvent('octree:ready'));
 
-  if (canvas instanceof HTMLCanvasElement && webglOK()) {
-    initOctree({ canvas, posterEl, onReady: ready });
+  if (canvas instanceof HTMLCanvasElement && WebglOk()) {
+    InitOctree({ canvas, posterEl, onReady: Ready, concreteUrl: canvas.dataset.concreteUrl || '' });
   } else {
     if (canvas) canvas.hidden = true;
     if (posterEl) posterEl.hidden = false;
     document.querySelectorAll('[data-oct-readout]').forEach((el) => {
       el.textContent = 'SPARSE VOXEL OCTREE · STATIC RENDER';
     });
-    ready();
+    Ready();
   }
 </script>

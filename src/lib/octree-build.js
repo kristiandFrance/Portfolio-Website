@@ -1,5 +1,6 @@
 /**
- * Sparse voxel octree over a displaced icosahedron — the site's hero object.
+ * Sparse voxel octree over the brutalist wall's juts — the site's hero object.
+ * The geometry it is built over lives in src/lib/architecture.js.
  *
  * This module is dependency-free maths shared by the browser scene
  * (src/scripts/octree-scene.js) and the build-time poster generator
@@ -12,123 +13,6 @@
 
 export const MAX_LEVEL = 4;
 export const ROOT_HALF = 1.5;
-
-/* ------------------------------------------------------------------ */
-/* Source shape: icosahedron, subdivided twice, displaced by a fixed   */
-/* harmonic field. Deterministic — same mass every load.               */
-/* ------------------------------------------------------------------ */
-
-const PHI = (1 + Math.sqrt(5)) / 2;
-
-const ICO_VERTS = [
-  [-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
-  [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
-  [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1],
-];
-
-const ICO_FACES = [
-  [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-  [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-  [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
-];
-
-function normalize(v) {
-  const l = Math.hypot(v[0], v[1], v[2]);
-  return [v[0] / l, v[1] / l, v[2] / l];
-}
-
-function midpoint(a, b) {
-  return normalize([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
-}
-
-function displace(v) {
-  const [x, y, z] = v;
-  const s =
-    1 +
-    0.24 * Math.sin(2.2 * x + 1.7) * Math.sin(1.6 * y + 4.2) * Math.sin(2.1 * z + 0.8) +
-    0.13 * Math.sin(1.1 * x - 1.7 * y + 1.1) +
-    0.05 * Math.sin(3.9 * z + 2.6);
-  return [x * s, y * s, z * s];
-}
-
-/* The object is not always the same mass. Each shape gives the octree a
-   different problem to solve, and the difference is legible: the torus
-   has a hole, so the sparse tree spends nothing on the middle. */
-export const SHAPES = { BLOB: 0, TORUS: 1, CRYSTAL: 2 };
-export const SHAPE_COUNT = 3;
-
-/** spiky faceted variant — same sphere, high-frequency displacement */
-function displaceCrystal(v) {
-  const [x, y, z] = v;
-  const spike = Math.abs(Math.sin(2.6 * x) * Math.sin(2.6 * y) * Math.sin(2.6 * z));
-  // peak must stay inside ROOT_HALF or the spikes fall outside the tree
-  const s = 1.05 + 0.58 * Math.pow(spike, 0.55) + 0.07 * Math.sin(5.1 * y);
-  return [x * s, y * s, z * s];
-}
-
-/** torus as a non-indexed triangle soup, hole facing the camera */
-function torusSoup(R = 1.02, r = 0.4, N = 44, M = 22) {
-  const at = (i, j) => {
-    const u = ((i % N) / N) * Math.PI * 2;
-    const v = ((j % M) / M) * Math.PI * 2;
-    const w = R + r * Math.cos(v);
-    return [w * Math.cos(u), w * Math.sin(u), r * Math.sin(v)];
-  };
-  const tris = [];
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < M; j++) {
-      const a = at(i, j);
-      const b = at(i + 1, j);
-      const c = at(i + 1, j + 1);
-      const d = at(i, j + 1);
-      tris.push(a, b, c, a, c, d);
-    }
-  }
-  const positions = new Float32Array(tris.length * 3);
-  tris.forEach((t, i) => positions.set(t, i * 3));
-  return { positions, triCount: tris.length / 3 };
-}
-
-/**
- * Returns { positions: Float32Array (non-indexed triangle soup),
- *           triCount: number }
- */
-export function buildSourceMesh(detail = 2, shape = 0) {
-  if (shape === SHAPES.TORUS) return torusSoup();
-  let verts = ICO_VERTS.map(normalize);
-  let faces = ICO_FACES.slice();
-
-  for (let d = 0; d < detail; d++) {
-    const next = [];
-    const cache = new Map();
-    const getMid = (i, j) => {
-      const key = i < j ? `${i}_${j}` : `${j}_${i}`;
-      if (cache.has(key)) return cache.get(key);
-      const idx = verts.length;
-      verts.push(midpoint(verts[i], verts[j]));
-      cache.set(key, idx);
-      return idx;
-    };
-    for (const [a, b, c] of faces) {
-      const ab = getMid(a, b);
-      const bc = getMid(b, c);
-      const ca = getMid(c, a);
-      next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
-    }
-    faces = next;
-  }
-
-  const displaced = verts.map(shape === SHAPES.CRYSTAL ? displaceCrystal : displace);
-  const positions = new Float32Array(faces.length * 9);
-  let o = 0;
-  for (const [a, b, c] of faces) {
-    positions.set(displaced[a], o); o += 3;
-    positions.set(displaced[b], o); o += 3;
-    positions.set(displaced[c], o); o += 3;
-  }
-  return { positions, triCount: faces.length };
-}
 
 /* ------------------------------------------------------------------ */
 /* Triangle–AABB intersection (Akenine-Möller separating axis test)   */

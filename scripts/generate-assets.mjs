@@ -15,7 +15,8 @@ import path from 'node:path';
 import * as fontkit from 'fontkit';
 import wawoff2 from 'wawoff2';
 import { Resvg } from '@resvg/resvg-js';
-import { buildSourceMesh, buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
+import { buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
+import { BuildWallBlocks, BuildZoneDepths, ZoneSoup } from '../src/lib/architecture.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
@@ -23,15 +24,18 @@ mkdirSync(pub, { recursive: true });
 
 /* dark instrument palette — keep in sync with global.css tokens */
 const INK = '#c6b29e';
-const PAPER = '#0e0d0e';
-const SIGNAL = '#d9682a';
+const PAPER = '#090909';
+const SIGNAL = '#d96b35';
 const SOFT = '#837c75';
+const WIRE = '#e39a70'; // the scene's copper wire
 
 /* ------------------------------------------------------------- */
 /* Octree → projected line segments                              */
 /* ------------------------------------------------------------- */
 
-const { positions, triCount } = buildSourceMesh(2);
+// the zone's first layout, as the live scene settles on it
+const wallBlocks = BuildWallBlocks();
+const { positions, triCount } = ZoneSoup(wallBlocks, BuildZoneDepths(wallBlocks, 7)[0]);
 const { levels, totalNodes } = buildOctree(positions, triCount, MAX_LEVEL);
 
 // match the scene's resting pose: Euler XYZ (0.32, yaw, -0.06)
@@ -99,16 +103,16 @@ function signalCell(cx, cy, scale) {
     [c.x + h, c.y + h, c.z + h],
     [c.x - h, c.y + h, c.z + h],
   ].map((p) => project(p, cx, cy, scale));
-  return `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}L${q[2][0]} ${q[2][1]}L${q[3][0]} ${q[3][1]}Z" fill="${SIGNAL}" fill-opacity="0.85"/>`;
+  return `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}L${q[2][0]} ${q[2][1]}L${q[3][0]} ${q[3][1]}Z" fill="${SIGNAL}" fill-opacity="0.35"/>`;
 }
 
-const LEVEL_OPACITY = [0.3, 0.3, 0.34, 0.46, 0.8];
+const LEVEL_OPACITY = [0.85, 0.3, 0.36, 0.46, 0.6];
 
 function latticeGroup(cx, cy, scale, deepest = MAX_LEVEL) {
   const parts = [];
   for (let i = 0; i <= deepest; i++) {
     parts.push(
-      `<path d="${levelPath(levels[i], cx, cy, scale)}" fill="none" stroke="${INK}" stroke-opacity="${LEVEL_OPACITY[i]}" stroke-width="1"/>`
+      `<path d="${levelPath(levels[i], cx, cy, scale)}" fill="none" stroke="${WIRE}" stroke-opacity="${LEVEL_OPACITY[i]}" stroke-width="1"/>`
     );
   }
   parts.push(signalCell(cx, cy, scale));
