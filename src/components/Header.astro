@@ -1,18 +1,52 @@
 ---
+/**
+ * Site header and the full-screen editorial menu. The bar stays slim:
+ * the mark, Now, Menu and Contact. Everything else (chapters, the current
+ * project, outside links) lives in the overlay, which works on every page.
+ */
 import { SITE, withBase } from '../lib/site';
 const home = withBase('/');
+
+const chapters = [
+  { id: 'top', n: '00', t: 'Index', d: 'Name, role and the octree' },
+  { id: 'statement', n: '01', t: 'Thesis', d: 'The shape of the thinking' },
+  { id: 'work', n: '02', t: 'Shipped work', d: 'You’re Here Again, on Steam' },
+  { id: 'projects', n: '03', t: 'Systems', d: 'Three projects, in depth' },
+  { id: 'jam', n: '04', t: 'Game jam', d: 'Tangle Tails, KiwiJam 2026' },
+  { id: 'about', n: '05', t: 'About', d: 'Auckland, NZ, and the tools' },
+  { id: 'contact', n: '06', t: 'Contact', d: 'Open to engineering roles' },
+];
+
+const outside = [
+  { t: 'GitHub', h: SITE.github, rel: 'me noopener' },
+  { t: 'LinkedIn', h: SITE.linkedin, rel: 'me noopener' },
+  { t: 'Steam', h: SITE.steam, rel: 'noopener' },
+  { t: 'itch.io', h: SITE.itch, rel: 'noopener' },
+];
 ---
 
 <header class="hdr">
   <div class="hdr__in">
     <a class="hdr__mark" href={home} aria-label="Kristian de France — home">
       <span class="hdr__mark-n">KDF</span>
+      <i class="hdr__mark-bar" aria-hidden="true"></i>
       <span class="hdr__mark-s">Kristian de France</span>
     </a>
 
     <div class="hdr__right">
-      <a class="link hdr__ext" href={SITE.github} rel="me noopener">GitHub</a>
-      <a class="link hdr__ext" href={SITE.linkedin} rel="me noopener">LinkedIn</a>
+      <a class="hdr__now" href={withBase('/now/')} data-nav-now>
+        <i aria-hidden="true"></i>Now
+      </a>
+      <button
+        type="button"
+        class="hdr__menu"
+        aria-expanded="false"
+        aria-controls="site-nav"
+        data-nav-toggle
+      >
+        <span class="hdr__menu-l" aria-hidden="true"><i></i><i></i></span>
+        <span data-nav-word>Menu</span>
+      </button>
       <a class="btn hdr__cta" href={`${home}#contact`}>
         <span class="btn__lines" aria-hidden="true"></span>
         <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
@@ -23,6 +57,158 @@ const home = withBase('/');
   </div>
 </header>
 
+<div id="site-nav" class="nav" role="dialog" aria-modal="true" aria-label="Site menu" hidden data-nav>
+  <div class="nav__in">
+    <nav class="nav__main" aria-label="Chapters">
+      <p class="label nav__k">Index &middot; <span class="hatch">////////</span></p>
+      <ol class="nav__list">
+        {
+          chapters.map((c, i) => (
+            <li style={`--r:${i}`}>
+              <a href={`${home}#${c.id}`} data-nav-item={c.id}>
+                <span class="nav__n">{c.n}</span>
+                <span class="nav__t">{c.t}</span>
+                <span class="nav__d">{c.d}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+
+    <aside class="nav__now" aria-label="Currently working on" style="--r:3">
+      <p class="label label--signal nav__k">Now &middot; In progress</p>
+      <a class="nav__feat" href={withBase('/now/mimictyper/')} data-nav-item="mimictyper">
+        <span class="nav__feat-t">MimicTyper</span>
+        <span class="nav__d">v0.1.0 &middot; live typing demo, the model, the pipeline</span>
+      </a>
+      <a class="link nav__all" href={withBase('/now/')} data-nav-item="now">Everything in progress &rarr;</a>
+    </aside>
+
+    <div class="nav__foot" style="--r:8">
+      <a class="nav__mail" href={`mailto:${SITE.email}`}>{SITE.email}</a>
+      <ul class="nav__out">
+        {
+          outside.map((o) => (
+            <li>
+              <a class="link" href={o.h} rel={o.rel}>
+                {o.t} &#8599;
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  /**
+   * The menu overlay: open and close, focus trap, Esc, scroll lock, and an
+   * orange marker on the row for where the reader is now.
+   */
+  const toggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+  const panel = document.querySelector<HTMLElement>('[data-nav]');
+  const word = document.querySelector<HTMLElement>('[data-nav-word]');
+
+  if (toggle && panel && word) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let closeTimer = 0;
+
+    /**
+     * Works out which row is "here": the Now pages by path, a case study as
+     * Shipped work, and on the home page the chapter the rail has lit.
+     */
+    function CurrentItem(): string {
+      const path = location.pathname;
+      if (/\/now\/mimictyper\/?$/.test(path)) return 'mimictyper';
+      if (/\/now\/?$/.test(path)) return 'now';
+      if (/\/work\//.test(path)) return 'work';
+      const lit = document.querySelector<HTMLElement>('.rail li.on');
+      return lit?.dataset.rail ?? 'top';
+    }
+
+    /**
+     * Marks the current row with aria-current so CSS can draw the marker.
+     */
+    function MarkCurrent() {
+      const here = CurrentItem();
+      panel!.querySelectorAll<HTMLElement>('[data-nav-item]').forEach((a) => {
+        if (a.dataset.navItem === here) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      });
+    }
+
+    /**
+     * Returns the elements Tab should cycle through while the menu is open:
+     * the toggle in the header, then every link in the overlay.
+     */
+    function Focusables(): HTMLElement[] {
+      return [toggle!, ...panel!.querySelectorAll<HTMLElement>('a[href], button')];
+    }
+
+    /**
+     * Opens the overlay, locks the page behind it and moves focus to the
+     * first row.
+     */
+    function Open() {
+      window.clearTimeout(closeTimer);
+      MarkCurrent();
+      panel!.hidden = false;
+      document.documentElement.classList.add('nav-open');
+      toggle!.setAttribute('aria-expanded', 'true');
+      word!.textContent = 'Close';
+      // next frame so the entrance transition runs from the hidden state
+      requestAnimationFrame(() => {
+        panel!.classList.add('is-open');
+        const first = panel!.querySelector<HTMLElement>('[aria-current]') ?? panel!.querySelector<HTMLElement>('a');
+        first?.focus();
+      });
+    }
+
+    /**
+     * Closes the overlay and gives focus back to the toggle unless the
+     * close came from following a link.
+     */
+    function Close(returnFocus = true) {
+      panel!.classList.remove('is-open');
+      document.documentElement.classList.remove('nav-open');
+      toggle!.setAttribute('aria-expanded', 'false');
+      word!.textContent = 'Menu';
+      closeTimer = window.setTimeout(() => (panel!.hidden = true), reduced.matches ? 0 : 320);
+      if (returnFocus) toggle!.focus();
+    }
+
+    toggle.addEventListener('click', () => (panel.hidden ? Open() : Close()));
+
+    // a chosen link closes the menu; same-page anchors then scroll normally
+    panel.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a')) Close(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (panel.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        Close();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      // keep Tab inside the toggle and the overlay
+      const list = Focusables();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : at === list.length - 1 ? 0 : at + 1;
+      e.preventDefault();
+      list[next].focus();
+    });
+
+    // the Now link in the bar carries the same marker on the Now pages
+    if (/\/now\//.test(location.pathname)) {
+      document.querySelector('[data-nav-now]')?.setAttribute('aria-current', 'page');
+    }
+  }
+</script>
+
 <style>
   .hdr {
     position: fixed;
@@ -30,9 +216,7 @@ const home = withBase('/');
     left: 0;
     right: 0;
     z-index: 80;
-    border-bottom: 1px solid var(--rule-soft);
-    background: linear-gradient(to bottom, var(--ground) 55%, transparent);
-    backdrop-filter: blur(6px);
+    background: linear-gradient(to bottom, rgba(9, 9, 9, 0.85) 40%, transparent);
   }
   .hdr__in {
     max-width: var(--frame);
@@ -53,9 +237,22 @@ const home = withBase('/');
     letter-spacing: 0.14em;
     font-size: 0.9rem;
   }
+  .hdr__mark-n {
+    font-family: var(--name);
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+  }
+  .hdr__mark-bar {
+    align-self: center;
+    width: 1px;
+    height: 0.95rem;
+    margin-inline: 0.5rem;
+    background: var(--text-2);
+  }
   .hdr__mark-s {
     font-family: var(--mono);
-    font-size: 0.625rem;
+    font-size: 0.7rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--text-3);
@@ -63,16 +260,289 @@ const home = withBase('/');
   .hdr__right {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: clamp(0.9rem, 2vw, 1.75rem);
+  }
+
+  /* Now and Menu share the mono label voice */
+  .hdr__now,
+  .hdr__menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  .hdr__now i {
+    width: 6px;
+    height: 6px;
+    background: var(--text-3);
+    transition: background 0.2s;
+  }
+  .hdr__now:hover i,
+  .hdr__now:focus-visible i,
+  .hdr__now[aria-current] i {
+    background: var(--signal);
+  }
+  .hdr__menu-l {
+    display: grid;
+    gap: 5px;
+    width: 18px;
+  }
+  .hdr__menu-l i {
+    display: block;
+    height: 1px;
+    background: currentColor;
+    transition: transform 0.3s var(--ease), width 0.3s var(--ease);
+  }
+  .hdr__menu-l i:last-child {
+    width: 11px;
+  }
+  .hdr__menu:hover .hdr__menu-l i:last-child,
+  .hdr__menu:focus-visible .hdr__menu-l i:last-child {
+    width: 18px;
+  }
+  /* the two lines cross into a close mark */
+  .hdr__menu[aria-expanded='true'] .hdr__menu-l i:first-child {
+    transform: translateY(3px) rotate(45deg);
+  }
+  .hdr__menu[aria-expanded='true'] .hdr__menu-l i:last-child {
+    width: 18px;
+    transform: translateY(-3px) rotate(-45deg);
   }
   .hdr__cta {
-    padding: 0.6rem 1rem;
+    padding: 0.6rem 1.1rem;
     min-height: 38px;
+    color: var(--text);
+    border: 1px solid var(--signal);
+  }
+  .hdr__cta .btn__lines {
+    border: 0;
   }
   @media (max-width: 47.99rem) {
     .hdr__mark-s,
-    .hdr__ext {
+    .hdr__mark-bar {
       display: none;
+    }
+    .hdr__cta {
+      padding: 0.5rem 0.8rem;
+    }
+  }
+  @media (max-width: 23.5rem) {
+    .hdr__now {
+      display: none;
+    }
+  }
+
+  /* ── the overlay ── */
+  :global(html.nav-open) {
+    overflow: hidden;
+  }
+  .nav {
+    position: fixed;
+    inset: 0;
+    z-index: 79;
+    background: var(--ground);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    opacity: 0;
+    transition: opacity 0.3s var(--ease);
+  }
+  .nav.is-open {
+    opacity: 1;
+  }
+  .nav__in {
+    max-width: var(--frame);
+    min-height: 100%;
+    margin-inline: auto;
+    padding: calc(var(--header-h) + clamp(1.5rem, 5vh, 3.5rem)) var(--gutter) 1.5rem;
+    display: grid;
+    gap: 3rem;
+    align-content: space-between;
+  }
+  .nav__k {
+    max-width: none;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* rows: number, big title, mono description on one baseline */
+  .nav__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .nav__list a,
+  .nav__feat {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.4rem 1fr;
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    padding: clamp(0.45rem, 1.3vh, 0.85rem) 0;
+    border-bottom: 1px solid var(--rule-soft);
+    color: var(--text-2);
+    transition: color 0.2s, padding 0.3s var(--ease);
+  }
+  .nav__n {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+  }
+  .nav__t {
+    font-family: var(--name);
+    font-weight: 700;
+    font-size: clamp(1.7rem, min(4.6vw, 6.4vh), 4rem);
+    line-height: 1;
+    letter-spacing: -0.015em;
+  }
+  .nav__d {
+    grid-column: 2;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+  }
+  .nav__list a:hover,
+  .nav__list a:focus-visible,
+  .nav__feat:hover,
+  .nav__feat:focus-visible {
+    color: var(--text);
+    padding-left: 0.5rem;
+  }
+  /* the orange marker: a short bar at the row's left edge and a lit number */
+  .nav__list a[aria-current]::before,
+  .nav__feat[aria-current]::before {
+    content: '';
+    position: absolute;
+    left: -0.9rem;
+    top: 50%;
+    width: 3px;
+    height: 1.4em;
+    transform: translateY(-50%);
+    background: var(--signal);
+  }
+  .nav__list a[aria-current],
+  .nav__feat[aria-current] {
+    color: var(--text);
+  }
+  .nav__list a[aria-current] .nav__n {
+    color: var(--signal);
+  }
+
+  .nav__now {
+    display: grid;
+    align-content: start;
+  }
+  .nav__feat {
+    grid-template-columns: 1fr;
+  }
+  .nav__feat-t {
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2rem, min(4vw, 6vh), 3.4rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .nav__feat .nav__d {
+    grid-column: 1;
+    margin-top: 0.4rem;
+  }
+  .nav__all {
+    justify-self: start;
+    margin-top: 1.2rem;
+  }
+
+  .nav__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem 2rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--rule);
+  }
+  .nav__mail {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+  .nav__mail:hover,
+  .nav__mail:focus-visible {
+    color: var(--signal);
+  }
+  .nav__out {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+  }
+
+  @media (min-width: 48rem) {
+    .nav__list a {
+      grid-template-columns: 3.5rem minmax(0, 1fr) minmax(0, 15rem);
+    }
+    .nav__list .nav__d {
+      grid-column: 3;
+      text-align: right;
+    }
+  }
+  @media (min-width: 64rem) {
+    .nav__in {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      column-gap: clamp(3rem, 6vw, 7rem);
+    }
+    .nav__foot {
+      grid-column: 1 / -1;
+    }
+    .nav__now {
+      padding-top: 0;
+    }
+  }
+
+  /* entrance: rows rise in a short stagger */
+  .nav__list li,
+  .nav__now,
+  .nav__foot {
+    opacity: 0;
+    transform: translateY(0.9rem);
+    transition:
+      opacity 0.45s var(--ease),
+      transform 0.55s var(--ease);
+    transition-delay: calc(var(--r, 0) * 40ms + 60ms);
+  }
+  .nav.is-open .nav__list li,
+  .nav.is-open .nav__now,
+  .nav.is-open .nav__foot {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav,
+    .nav__list li,
+    .nav__now,
+    .nav__foot,
+    .nav__list a,
+    .nav__feat,
+    .hdr__menu-l i {
+      transition: none;
+    }
+    .nav__list li,
+    .nav__now,
+    .nav__foot {
+      transform: none;
     }
   }
 </style>

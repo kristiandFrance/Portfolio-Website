@@ -18,8 +18,12 @@ const poster = withBase('/poster-octree.svg');
         <span class="sig">[</span> Systems, engines and the things underneath games &amp; interactive
         <span class="sig">]</span>
       </p>
+      <!-- the one live annotation: what's being built now, then location -->
       <p class="label hero__brk-r">
-        <span class="sig">[</span> Auckland, New Zealand &middot; Open to work <i class="sq"></i>
+        <a class="hero__now" href={withBase('/now/mimictyper/')}>
+          <span class="sig">[</span> Now &middot; MimicTyper v0.1 <span class="hero__now-a" aria-hidden="true">&rarr;</span>
+        </a>
+        <span class="hero__loc">Auckland, NZ &middot; Open to work <i class="sq"></i></span>
       </p>
     </div>
 
@@ -139,7 +143,30 @@ const poster = withBase('/poster-octree.svg');
   }
   .hero__brk-r {
     text-align: right;
-    max-width: 20ch;
+    max-width: 28ch;
+  }
+  .hero__now {
+    display: inline-block;
+    white-space: nowrap;
+    color: var(--text);
+    padding-block: 0.35rem;
+    transition: color 0.2s;
+  }
+  .hero__now-a {
+    display: inline-block;
+    color: var(--signal);
+    transition: transform 0.25s var(--ease);
+  }
+  .hero__now:hover,
+  .hero__now:focus-visible {
+    color: var(--signal);
+  }
+  .hero__now:hover .hero__now-a,
+  .hero__now:focus-visible .hero__now-a {
+    transform: translateX(0.3em);
+  }
+  .hero__loc {
+    display: block;
   }
   .sig {
     color: var(--signal);
