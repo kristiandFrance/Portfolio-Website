@@ -1,20 +1,20 @@
 /**
- * THE INSTRUMENT — one WebGL scene behind the whole page.
+ * THE INSTRUMENT, brutalist cut: one WebGL scene behind the whole page.
  *
- * Built on the measured ESQRD teardown (docs/ESQRD_Teardown.md):
+ *  1. ARCHITECTURE.  A cluster of cast-concrete blocks sits inside the root
+ *     cell of a sparse voxel octree. Some blocks are fixed; the rest are
+ *     beams and slabs that push out of, or pull back into, the core.
+ *  2. THE OCTREE IS REAL.  Every layout of the blocks gets its own sparse
+ *     octree, built in the browser over the blocks' faces. Only cells that
+ *     touch a face subdivide, so the lattice hugs the architecture.
+ *  3. THE SWARM.  When the blocks move, the old lattice comes apart into a
+ *     stream of fragments that flows onto the new lattice as it draws.
+ *  4. THE WALL.  Behind it all, a relief wall of concrete pillars pushes
+ *     and retracts in step with the cluster, kept dark and fogged so it
+ *     never competes with the name.
  *
- *  1. DOM-ANCHORED.  The object's position AND size come from an empty
- *     `[data-oct-anchor]` div in normal document flow. CSS owns the
- *     composition; the 3D follows. It cannot collide with content.
- *  2. SELECTIVE BLOOM at 0.22 strength — only objects on the BLOOM layer
- *     (the agent, the goal, the hot path) glow. The lattice never does.
- *  3. PLEXUS FIELD — 450 desktop / 125 mobile, grey, linked under 5.3
- *     units, at an opacity that reads as atmosphere, not confetti.
- *  4. One easing, everywhere.
- *
- * The octree itself is real: a sparse voxel octree built over a displaced
- * mesh, the node counts in the readout are the true counts, and the agent
- * runs a real A* across the leaf graph.
+ * Position and size still come from a DOM anchor (`[data-oct-anchor]`), so
+ * CSS owns the composition and the 3D follows it.
  */
 
 import {
@@ -22,101 +22,80 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
   ConeGeometry,
   DirectionalLight,
-  DoubleSide,
+  DynamicDrawUsage,
   EdgesGeometry,
+  Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   Layers,
   Line,
   LineBasicMaterial,
-  Matrix4,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  PointLight,
   Points,
+  Quaternion,
+  RepeatWrapping,
+  SRGBColorSpace,
   Scene,
   ShaderMaterial,
+  TextureLoader,
   Vector2,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import {
-  buildSourceMesh,
+  BuildLayouts,
+  LayoutBlocks,
+  BlocksToSoup,
+  BLOCK_COUNT,
+  ACTUATOR_COUNT,
   buildOctree,
   buildLeafGraph,
   aStar,
   chaikin,
   MAX_LEVEL,
   ROOT_HALF,
-  SHAPES,
-  SHAPE_COUNT,
 } from '../lib/octree-build.js';
+import { CreateConcreteCanvas } from './concrete-texture.js';
 
 /* ══════════════════════════════════════════════════════════════
-   TUNING — every taste constant. Values marked (esqrd) are copied
-   from the teardown; the rest are tuned to this object.
+   TUNING: every taste constant lives here.
    ══════════════════════════════════════════════════════════════ */
 const T = {
-  line: '#c6b29e', // warm hairline, never white
-  copper: '#d9682a',
+  ground: '#090909',
+  line: '#c9b29a', // warm hairline, never white
+  copper: '#d96b35',
   ember: '#ff6a20',
-  solid: '#1a1719',
 
-  /* the resting camera: long lens, far back — near-orthographic, so the
-     lattice reads like a technical drawing */
+  /* long lens, far back: near-orthographic, so the blocks read like an
+     axonometric drawing */
   camZ: 13.5,
   fov: 15,
 
-  bloom: {
-    strength: 0.22, // (esqrd) 0.217
-    radius: 1.6,
-    scale: 0.5, // render bloom at half res
-  },
+  bloom: { strength: 0.22, radius: 1.6, scale: 0.5 },
 
-  plexus: {
-    count: 450, // (esqrd) 450 / 125 mobile
-    countMobile: 125,
-    spawn: [16, 6, 16], // (esqrd) wide and flat, not a cube
-    maxLinkDist: 5.3, // (esqrd)
-    oscFreq: 0.05, // (esqrd)
-    oscAmp: 1.8, // (esqrd)
-    color: '#6d6560',
-    dotOpacity: 0.3,
-    linkOpacity: 0.09,
-    maxLinks: 1400,
-    relinkEvery: 6, // frames — motion is slow, links needn't update hot
-  },
+  agent: { speed: 1.5, tintRadius: 0.3, tintLift: 0.28, trailCount: 18, trailLife: 1.2, goalFill: 0.14 },
 
-  agent: {
-    speed: 1.5,
-    tintRadius: 0.3,
-    tintLift: 0.28,
-    trailCount: 18,
-    trailLife: 1.2,
-    goalFill: 0.14,
-  },
+  lens: { radiusPx: 170, latticeFade: 0.12 },
 
-  lens: { radiusPx: 170, latticeFade: 0.14, solidShow: 0.9 },
+  load: { delay: 0.3, step: 0.4, dur: 0.6 },
 
-  load: { delay: 0.3, step: 0.4, dur: 0.6, solidFrom: 1.05, solidTo: 2.25 },
-
-  /* the entrance: the camera starts close on a wide lens and pulls back
-     while the lens narrows. The object is DOM-anchored, so it holds its
-     size on screen while the field behind it flattens — a dolly zoom.
-     The lattice also grows slightly so it reads as arriving. */
   dolly: { dur: 2.2, fromZ: 5.6, fromFov: 37, fromScale: 0.84 },
 
-  /* the lattice's size inside its DOM anchor. Spun and tilted, the root
-     cell projects ~1.42x its edge; at 0.84 it projects ~1.19x the anchor,
-     which is what every layout (desktop and phone band) is measured to */
+  /* the cluster's size inside its DOM anchor */
   fit: 0.84,
 
   /* how far the object sinks when a phone step's copy covers it */
@@ -125,23 +104,64 @@ const T = {
   /* how far the object turns when a scene advances a step */
   roll: 0.85,
 
-  /* the dissolve between one mass and the next. `exit` carries the mass
-     you are leaving out of frame in the direction you are scrolling —
-     the pinned stage holds it in place, so the page alone never moves it
-     far enough and it would sit under the header shedding particles. */
-  morph: { drawDur: 1.6, flowCount: 3200, flowDur: 2.8, spread: 0.32, exit: 0.85, exitIn: 0.5 },
+  /* resting pose: yawed and tipped so three faces of every block show */
+  pose: { tilt: 0.44, yaw: 0.66, sway: 0.16, swayFreq: 0.06 },
+
+  /* the architecture cycle */
+  cycle: { layouts: 6, hold: 6.5 },
+
+  /* a layout change: blocks slide with a stagger, the swarm carries the
+     old lattice onto the new one, which draws as the swarm lands */
+  morph: {
+    blockDur: 1.5,
+    blockStagger: 0.9,
+    drawDur: 1.6,
+    flowCount: 2600,
+    flowCountMobile: 1100,
+    flowDur: 2.8,
+    spread: 0.28,
+  },
+
+  concrete: {
+    texScale: 0.55, // texture repeats per world unit
+    massTint: '#a39a90',
+    wallTint: '#6f6862',
+    edge: 0.55, // how much a block's arrises catch the light
+  },
+
+  /* the relief wall behind everything */
+  wall: {
+    cols: 22,
+    rows: 15,
+    cell: 0.62,
+    colsMobile: 12,
+    rowsMobile: 16,
+    cellMobile: 0.78,
+    z: -6.5,
+    yaw: -0.52,
+    tilt: 0.2,
+    offsetX: 0.9,
+    minDepth: 0.12,
+    maxDepth: 2.6,
+  },
+
+  fog: { near: 14, far: 27 },
+
+  /* restrained amber light inside the cluster */
+  glow: { intensity: 5.5, distance: 9, opacity: 0.16 },
 };
 
-/* which mass each scene wraps. The torus is the honest one: its hole
-   costs the sparse tree nothing, and you can see that. */
-const SCENE_SHAPE = {
-  hero: SHAPES.BLOB,
-  statement: SHAPES.CRYSTAL,
-  shipped: SHAPES.TORUS,
-  projects: SHAPES.CRYSTAL,
-  jam: SHAPES.BLOB,
-  about: SHAPES.TORUS,
-  contact: SHAPES.BLOB, // reassembles into the solid it started as
+/* Per-chapter state. Position and scale come from the DOM anchor; these
+   control lattice opacity per level, the A* agent, and how bright the
+   concrete reads. The shape never changes between chapters any more. */
+const STATES = {
+  hero: { levels: [0.2, 0.24, 0.32, 0.48, 0.78], traverse: false, lens: 1, mass: 1, wall: 1 },
+  statement: { levels: [0.12, 0.14, 0.2, 0.32, 0.6], traverse: true, lens: 1, mass: 0.6, wall: 0.45 },
+  shipped: { levels: [0.08, 0.1, 0.14, 0.24, 0.46], traverse: true, lens: 1, mass: 0.5, wall: 0.35 },
+  projects: { levels: [0.06, 0.08, 0.12, 0.2, 0.38], traverse: false, lens: 1, mass: 0.4, wall: 0.3 },
+  jam: { levels: [0.05, 0.06, 0.09, 0.16, 0.3], traverse: false, lens: 1, mass: 0.4, wall: 0.3 },
+  about: { levels: [0.05, 0.06, 0.08, 0.14, 0.28], traverse: false, lens: 1, mass: 0.4, wall: 0.3 },
+  contact: { levels: [0.1, 0.12, 0.16, 0.26, 0.5], traverse: false, lens: 1, mass: 0.85, wall: 0.6 },
 };
 
 /* the twelve edges of a unit cell, as ±1 endpoint pairs */
@@ -151,11 +171,32 @@ const CELL_EDGES = [
   [-1, -1, -1, -1, -1, 1], [1, -1, -1, 1, -1, 1], [-1, 1, -1, -1, 1, 1], [1, 1, -1, 1, 1, 1],
 ];
 
-/* a random point ON a lattice line — not a cell centre. Sampling the
-   edges is what makes the dissolve read as the lines themselves coming
-   apart, rather than a cloud appearing near the object. */
-function sampleFragment(shape, outA, outB) {
-  const lf = shape.leaf;
+const BLOOM_LAYER = 1;
+
+const C_LINE = new Color(T.line);
+const C_COPPER = new Color(T.copper);
+const C_EMBER = new Color(T.ember);
+
+const EASE_OUT = (t) => 1 - Math.pow(1 - t, 3);
+const smooth01 = (x, a, b) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/* shared uniforms */
+const uLens = { value: new Vector3(-99999, -99999, 1) };
+const uLensStrength = { value: 0 };
+const uAgent = { value: new Vector3(999, 999, 999) };
+const uAgentAmt = { value: 0 };
+
+/**
+ * Picks a random point ON one of a layout's leaf-cell edges and writes the
+ * two ends of a short fragment of that edge into outA and outB. Sampling
+ * edges (not cell centres) is what makes the swarm read as the lattice
+ * itself coming apart.
+ */
+function SampleFragment(layout, outA, outB) {
+  const lf = layout.leaf;
   const c = lf.cells[(Math.random() * lf.cells.length) | 0];
   const e = CELL_EDGES[(Math.random() * 12) | 0];
   const h = lf.half;
@@ -170,44 +211,18 @@ function sampleFragment(shape, outA, outB) {
   }
 }
 
-const BLOOM_LAYER = 1;
-
-const C_LINE = new Color(T.line);
-const C_COPPER = new Color(T.copper);
-const C_EMBER = new Color(T.ember);
-const C_SOLID = new Color(T.solid);
-
-const EASE_OUT = (t) => 1 - Math.pow(1 - t, 3);
-const smooth01 = (x, a, b) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-/* Per-chapter object state. Position and scale now come from the DOM
-   anchor — these control only opacity, spin, and behaviour. */
-const STATES = {
-  hero: { levels: [0.34, 0.34, 0.38, 0.5, 0.86], solid: 0, contract: 0, spin: 0.05, traverse: false, lens: 1, plexus: 1 },
-  statement: { levels: [0.16, 0.18, 0.22, 0.34, 0.66], solid: 0, contract: 0, spin: 0.09, traverse: true, lens: 1, plexus: 0.85 },
-  shipped: { levels: [0.1, 0.12, 0.15, 0.26, 0.5], solid: 0, contract: 0, spin: 0.11, traverse: true, lens: 1, plexus: 0.6 },
-  projects: { levels: [0.06, 0.08, 0.12, 0.24, 0.46], solid: 0, contract: 0.6, spin: 0.09, traverse: false, lens: 1, plexus: 0.5 },
-  jam: { levels: [0.05, 0.06, 0.09, 0.16, 0.32], solid: 0, contract: 0.35, spin: 0.07, traverse: false, lens: 1, plexus: 0.45 },
-  about: { levels: [0.05, 0.06, 0.08, 0.14, 0.28], solid: 0, contract: 0, spin: 0.02, traverse: false, lens: 1, plexus: 0.4 },
-  contact: { levels: [0.05, 0.06, 0.07, 0.1, 0.18], solid: 0.92, contract: 0, spin: 0.04, traverse: false, lens: 1, plexus: 0.7 },
-};
-
-/* shared uniforms */
-const uLens = { value: new Vector3(-99999, -99999, 1) };
-const uLensStrength = { value: 0 };
-const uAgent = { value: new Vector3(999, 999, 999) };
-const uAgentAmt = { value: 0 };
-
-function latticeMaterial() {
+/**
+ * Creates the shader material for one octree level's lattice lines.
+ * Cells draw in with a per-cell stagger (uProgress), warm toward copper
+ * near the core of the cluster and near the A* agent, and thin out under
+ * the cursor so the concrete beneath shows through.
+ */
+function LatticeMaterial() {
   return new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       uProgress: { value: 0 },
-      uContract: { value: 0 },
       uOpacity: { value: 0 },
       uColor: { value: C_LINE.clone() },
       uCopper: { value: C_COPPER.clone() },
@@ -221,17 +236,18 @@ function latticeMaterial() {
       attribute vec3 aCenter;
       attribute float aDelay;
       uniform float uProgress;
-      uniform float uContract;
       uniform vec3 uAgent;
       varying float vA;
       varying float vNear;
+      varying float vCore;
       void main() {
         float t = clamp((uProgress - aDelay * 0.55) / 0.45, 0.0, 1.0);
         float e = 1.0 - pow(1.0 - t, 3.0);
-        vec3 c = mix(aCenter, aCenter * 0.22, uContract);
-        vec3 pos = c + (position - aCenter) * mix(0.86, 1.0, e);
+        vec3 pos = aCenter + (position - aCenter) * mix(0.86, 1.0, e);
         vA = e;
         vNear = 1.0 - smoothstep(${(T.agent.tintRadius * 0.3).toFixed(3)}, ${T.agent.tintRadius.toFixed(3)}, distance(aCenter, uAgent));
+        // the heart of the cluster runs hot, the extremities stay cool
+        vCore = 1.0 - smoothstep(0.15, 1.25, length(aCenter * vec3(1.0, 0.8, 1.0)));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
       }
     `,
@@ -240,14 +256,15 @@ function latticeMaterial() {
       uniform vec3 uColor; uniform vec3 uCopper;
       uniform float uOpacity; uniform float uAgentGlow; uniform float uAgentAmt;
       uniform vec3 uLens; uniform float uLensStrength;
-      varying float vA; varying float vNear;
+      varying float vA; varying float vNear; varying float vCore;
       void main() {
         float a = vA * uOpacity;
         float d = distance(gl_FragCoord.xy, uLens.xy);
-        float outside = smoothstep(uLens.z * 0.35, uLens.z, d);
-        a *= mix(${T.lens.latticeFade}, 1.0, outside * (1.0 - uLensStrength) + outside * uLensStrength + (1.0 - uLensStrength) * (1.0 - outside));
+        float inside = 1.0 - smoothstep(uLens.z * 0.35, uLens.z, d);
+        a *= mix(1.0, ${T.lens.latticeFade}, inside * uLensStrength);
         float near = vNear * uAgentGlow * uAgentAmt;
-        vec3 col = mix(uColor, uCopper, clamp(near, 0.0, 1.0));
+        vec3 col = mix(uColor, uCopper, clamp(vCore * 0.85 + near, 0.0, 1.0));
+        a *= 1.0 + vCore * 0.6;
         a += near * ${T.agent.tintLift} * vA;
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
@@ -256,22 +273,22 @@ function latticeMaterial() {
   });
 }
 
-function buildLevelLines(level) {
+/**
+ * Builds the LineSegments for one octree level: twelve edges per cell,
+ * each vertex tagged with its cell centre and a draw-in delay.
+ */
+function BuildLevelLines(level) {
   const { cells, half } = level;
   const pos = new Float32Array(cells.length * 24 * 3);
   const cen = new Float32Array(cells.length * 24 * 3);
   const del = new Float32Array(cells.length * 24);
-  const E = [
-    [-1, -1, -1, 1, -1, -1], [-1, 1, -1, 1, 1, -1], [-1, -1, 1, 1, -1, 1], [-1, 1, 1, 1, 1, 1],
-    [-1, -1, -1, -1, 1, -1], [1, -1, -1, 1, 1, -1], [-1, -1, 1, -1, 1, 1], [1, -1, 1, 1, 1, 1],
-    [-1, -1, -1, -1, -1, 1], [1, -1, -1, 1, -1, 1], [-1, 1, -1, -1, 1, 1], [1, 1, -1, 1, 1, 1],
-  ];
-  let p = 0, d = 0;
+  let p = 0;
+  let d = 0;
   cells.forEach((c, i) => {
     const hash = Math.abs(Math.sin(i * 12.9898 + c.ix * 78.233)) % 1;
     const sweep = (c.x + c.y * 0.6 + 3) / 6;
     const delay = Math.min(0.98, sweep * 0.45 + hash * 0.5);
-    for (const [ax, ay, az, bx, by, bz] of E) {
+    for (const [ax, ay, az, bx, by, bz] of CELL_EDGES) {
       pos[p] = c.x + ax * half; pos[p + 1] = c.y + ay * half; pos[p + 2] = c.z + az * half;
       pos[p + 3] = c.x + bx * half; pos[p + 4] = c.y + by * half; pos[p + 5] = c.z + bz * half;
       for (let k = 0; k < 6; k += 3) { cen[p + k] = c.x; cen[p + k + 1] = c.y; cen[p + k + 2] = c.z; }
@@ -283,66 +300,120 @@ function buildLevelLines(level) {
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('aCenter', new BufferAttribute(cen, 3));
   g.setAttribute('aDelay', new BufferAttribute(del, 1));
-  return new LineSegments(g, latticeMaterial());
+  const lines = new LineSegments(g, LatticeMaterial());
+  lines.renderOrder = 2;
+  return lines;
 }
 
-/* ── plexus field: points + links, the ESQRD background ──────── */
-function buildPlexus(count) {
-  const [SX, SY, SZ] = T.plexus.spawn;
-  const base = new Float32Array(count * 3);
-  const seed = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    base[i * 3] = (Math.random() * 2 - 1) * SX;
-    base[i * 3 + 1] = (Math.random() * 2 - 1) * SY;
-    base[i * 3 + 2] = (Math.random() * 2 - 1) * SZ;
-    seed[i] = Math.random() * Math.PI * 2;
+/**
+ * Creates the concrete material for instanced boxes. The texture is mapped
+ * triplanar in the parent's space (so a block that stretches never
+ * stretches its texture), each block's arrises catch a little light, and
+ * uBright dims the whole set per chapter. uFadeLeft darkens the left of
+ * the screen, where the name sits.
+ */
+function ConcreteMaterial(texture, tint) {
+  const mat = new MeshLambertMaterial({ color: new Color(tint) });
+  const uniforms = {
+    uConcrete: { value: texture },
+    uTexScale: { value: T.concrete.texScale },
+    uEdge: { value: T.concrete.edge },
+    uBright: { value: 1 },
+    uFadeLeft: { value: 0 },
+    uRes: { value: new Vector2(1, 1) },
+  };
+  mat.userData.uniforms = uniforms;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    const decl = `
+      varying vec3 vTri;
+      varying vec3 vBoxN;
+      varying vec3 vBoxL;
+      varying vec3 vBoxS;`;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${decl}`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTri = (instanceMatrix * vec4(position, 1.0)).xyz;
+        vBoxN = normal;
+        vBoxL = position;
+        vBoxS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\n${decl}
+        uniform sampler2D uConcrete; uniform float uTexScale; uniform float uEdge;
+        uniform float uBright; uniform float uFadeLeft; uniform vec2 uRes;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec3 an = abs(vBoxN);
+        vec2 tuv = an.x > 0.5 ? vTri.zy : (an.y > 0.5 ? vTri.xz : vTri.xy);
+        vec3 tex = texture2D(uConcrete, tuv * uTexScale).rgb;
+        // distance, in parent units, from this point to the nearest edge of its face
+        vec3 toEdge = (1.0 - abs(vBoxL)) * vBoxS;
+        float e = an.x > 0.5 ? min(toEdge.y, toEdge.z) : (an.y > 0.5 ? min(toEdge.x, toEdge.z) : min(toEdge.x, toEdge.y));
+        float arris = 1.0 - smoothstep(0.0, 0.02, e);
+        diffuseColor.rgb *= tex * (1.0 + arris * uEdge);`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        float sx = gl_FragCoord.x / uRes.x;
+        gl_FragColor.rgb *= uBright * mix(1.0, mix(0.28, 1.0, smoothstep(0.08, 0.62, sx)), uFadeLeft);`
+      );
+  };
+  return mat;
+}
+
+/**
+ * Partitions a cols × rows grid into brutalist blocks of 1×1 up to 3×2
+ * cells and returns them as { x, y, w, h } in cell units. Seeded, so the
+ * wall is identical on every load.
+ */
+function PartitionWall(cols, rows, seed) {
+  let a = seed >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const taken = new Uint8Array(cols * rows);
+  const free = (x, y, w, h) => {
+    if (x + w > cols || y + h > rows) return false;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (taken[j * cols + i]) return false;
+    return true;
+  };
+  const shapes = [[3, 2], [2, 3], [2, 2], [3, 1], [1, 3], [2, 1], [1, 2], [1, 1]];
+  const out = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (taken[y * cols + x]) continue;
+      let pick = [1, 1];
+      for (let k = 0; k < 4; k++) {
+        const s = shapes[(rand() * shapes.length) | 0];
+        if (free(x, y, s[0], s[1])) { pick = s; break; }
+      }
+      for (let j = y; j < y + pick[1]; j++) for (let i = x; i < x + pick[0]; i++) taken[j * cols + i] = 1;
+      out.push({ x, y, w: pick[0], h: pick[1], r: rand() });
+    }
   }
-  const live = new Float32Array(base);
-
-  const pg = new BufferGeometry();
-  pg.setAttribute('position', new BufferAttribute(live, 3));
-  const points = new Points(
-    pg,
-    new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uOpacity: { value: 0 }, uColor: { value: new Color(T.plexus.color) } },
-      vertexShader: `
-        varying float vNear;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = min(1.6 * (300.0 / -mv.z), 9.0);
-          vNear = smoothstep(0.6, 3.0, -mv.z);
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        precision mediump float;
-        uniform float uOpacity; uniform vec3 uColor;
-        varying float vNear;
-        void main() {
-          float m = 1.0 - smoothstep(0.25, 0.5, length(gl_PointCoord - 0.5));
-          float a = m * uOpacity * vNear;
-          if (a < 0.003) discard;
-          gl_FragColor = vec4(uColor, a);
-        }`,
-    })
-  );
-
-  const lg = new BufferGeometry();
-  lg.setAttribute('position', new BufferAttribute(new Float32Array(T.plexus.maxLinks * 6), 3));
-  lg.setDrawRange(0, 0);
-  const links = new LineSegments(
-    lg,
-    new LineBasicMaterial({ color: new Color(T.plexus.color), transparent: true, opacity: 0 })
-  );
-
-  return { points, links, base, live, seed, count };
+  return out;
 }
 
-export function initOctree({ canvas, posterEl, onReady }) {
+/**
+ * Starts the scene on the given canvas. Falls back to the static poster if
+ * WebGL cannot start. Calls onReady once the first build animation ends.
+ */
+export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const desktop = window.matchMedia('(min-width: 64rem)');
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const isDesktop = desktop.matches;
 
   let renderer;
   try {
@@ -354,124 +425,258 @@ export function initOctree({ canvas, posterEl, onReady }) {
     return;
   }
   renderer.setClearColor(0x000000, 0);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // phones get a lower pixel ratio: the wall is fill-heavy and soft anyway
+  const dpr = Math.min(window.devicePixelRatio || 1, isDesktop ? 2 : 1.5);
   renderer.setPixelRatio(dpr);
 
   const scene = new Scene();
+  scene.fog = new Fog(new Color(T.ground), T.fog.near, T.fog.far);
   const camera = new PerspectiveCamera(T.fov, 1, 0.1, 80);
   camera.position.set(0, 0, T.camZ);
   camera.layers.enable(BLOOM_LAYER);
 
-  scene.add(new HemisphereLight(0x8d8378, 0x0a0a0c, 1.15));
-  const key = new DirectionalLight(0xfff0e4, 0.75);
-  key.position.set(2.5, 3.2, 2.4);
+  scene.add(new HemisphereLight(0x8a8178, 0x0b0a0a, 0.9));
+  const key = new DirectionalLight(0xfff0e4, 1.25);
+  key.position.set(-2.2, 3.4, 2.6);
   scene.add(key);
-  const rim = new DirectionalLight(new Color(T.copper), 0.35);
-  rim.position.set(-3, -1.2, -2);
+  const rim = new DirectionalLight(new Color(T.copper), 0.32);
+  rim.position.set(3, -1.5, -2);
   scene.add(rim);
 
-  const group = new Group();
-  const TILT = 0.3;
-  group.rotation.set(TILT, 0, -0.05);
-  scene.add(group);
-
-  /* The outgoing mass keeps tracking the anchor of the scene you are
-     leaving, so it holds its place and drifts away with the page while
-     the new one assembles at the new anchor — both on screen at once,
-     with the swarm bridging them. */
-  const ghost = new Group();
-  ghost.rotation.set(TILT, 0, -0.05);
-  scene.add(ghost);
-  /* Frozen at hand-off and then carried by scroll. Anchors live inside
-     sticky stages, so tracking one would keep the outgoing mass glued to
-     the window and you would see two octrees at once — it has to move
-     with the PAGE, the way the chain scrolls up out of frame. */
-  const ghostFixed = { x: 0, y: 0, s: 1, scrollY: 0, dir: 1 };
-
-  /* ── the octree, once per mass ────────────────────────────── */
-  const shapes = [];
-  for (let i = 0; i < SHAPE_COUNT; i++) {
-    const src = buildSourceMesh(2, i);
-    const oct = buildOctree(src.positions, src.triCount, MAX_LEVEL);
-    const cumulative = [];
-    oct.levels.reduce((a, lv) => {
-      cumulative.push(a + lv.cells.length);
-      return a + lv.cells.length;
-    }, 0);
-    const lf = oct.levels[oct.levels.length - 1];
-    shapes.push({
-      src,
-      levels: oct.levels,
-      totalNodes: oct.totalNodes,
-      leaf: lf,
-      neighbours: buildLeafGraph(lf).neighbours,
-      cum: cumulative,
-      alpha: i === 0 ? 1 : 0,
-      drawT: i === 0 ? 1 : 0,
-      lines: null,
+  /* ── concrete: procedural now, swappable for a generated texture ── */
+  const concreteTex = new CanvasTexture(CreateConcreteCanvas(isDesktop ? 512 : 256));
+  concreteTex.wrapS = concreteTex.wrapT = RepeatWrapping;
+  concreteTex.colorSpace = SRGBColorSpace;
+  concreteTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  if (concreteUrl) {
+    new TextureLoader().load(concreteUrl, (tex) => {
+      tex.wrapS = tex.wrapT = RepeatWrapping;
+      tex.colorSpace = SRGBColorSpace;
+      tex.anisotropy = concreteTex.anisotropy;
+      massMat.userData.uniforms.uConcrete.value = tex;
+      wallMat.userData.uniforms.uConcrete.value = tex;
+      if (reduced) RenderStatic();
     });
   }
-  let SH = 0;
-  let levels = shapes[0].levels;
-  let totalNodes = shapes[0].totalNodes;
 
-  const solidMat = new MeshLambertMaterial({
-    color: C_SOLID, flatShading: true, transparent: true, opacity: 1, side: DoubleSide,
-  });
-  solidMat.onBeforeCompile = (sh) => {
-    sh.uniforms.uLens = uLens;
-    sh.uniforms.uLensStrength = uLensStrength;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uLens;\nuniform float uLensStrength;')
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        float dl = distance(gl_FragCoord.xy, uLens.xy);
-        float ml = (1.0 - smoothstep(uLens.z * 0.35, uLens.z, dl)) * uLensStrength;
-        gl_FragColor.a = max(gl_FragColor.a, ml * ${T.lens.solidShow});`);
-  };
+  const group = new Group();
+  scene.add(group);
 
-
-  const edgeMat = new LineBasicMaterial({ color: C_LINE, transparent: true, opacity: 0.14 });
-
-
-  shapes.forEach((sh, i) => {
-    /* the mass itself — shown first on a hand-off so you watch the
-       octree grab and wrap it, then faded out to leave the lattice */
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(sh.src.positions, 3));
-    g.computeVertexNormals();
-    sh.solid = new Mesh(g, solidMat);
-    sh.edges = new LineSegments(new EdgesGeometry(g, 12), edgeMat);
-    sh.solid.visible = i === 0;
-    sh.edges.visible = i === 0;
-    group.add(sh.solid, sh.edges);
-
-    sh.lines = sh.levels.map((lv) => {
-      const l = buildLevelLines(lv);
-      l.material.uniforms.uProgress.value = i === 0 ? 0 : 1;
+  /* ── the layouts, and one real octree per layout ─────────── */
+  const extensions = BuildLayouts(T.cycle.layouts);
+  const layouts = extensions.map((ext) => {
+    const blocks = LayoutBlocks(ext);
+    const soup = BlocksToSoup(blocks);
+    const oct = buildOctree(soup.positions, soup.triCount, MAX_LEVEL);
+    const cum = [];
+    oct.levels.reduce((acc, lv) => {
+      cum.push(acc + lv.cells.length);
+      return acc + lv.cells.length;
+    }, 0);
+    const leaf = oct.levels[oct.levels.length - 1];
+    const lines = oct.levels.map((lv) => {
+      const l = BuildLevelLines(lv);
+      l.visible = false;
       group.add(l);
       return l;
     });
-    sh.lines[MAX_LEVEL].material.uniforms.uAgentGlow.value = 1;
-    sh.lines[MAX_LEVEL - 1].material.uniforms.uAgentGlow.value = 0.45;
+    lines[MAX_LEVEL].material.uniforms.uAgentGlow.value = 1;
+    lines[MAX_LEVEL - 1].material.uniforms.uAgentGlow.value = 0.45;
+    return {
+      ext,
+      blocks,
+      levels: oct.levels,
+      totalNodes: oct.totalNodes,
+      leaf,
+      neighbours: buildLeafGraph(leaf).neighbours,
+      cum,
+      lines,
+      alpha: 0,
+      drawT: 1,
+      leaving: false,
+    };
   });
-  let levelLines = shapes[0].lines;
+  let LI = 0;
+  let layout = layouts[0];
+  layout.alpha = 1;
+  layout.lines.forEach((l) => (l.visible = true));
 
-  /* ── plexus ───────────────────────────────────────────────── */
-  const plex = buildPlexus(desktop.matches ? T.plexus.count : T.plexus.countMobile);
-  const plexGroup = new Group();
-  plexGroup.position.z = -6;
-  plexGroup.add(plex.points, plex.links);
-  scene.add(plexGroup);
+  /* ── the cluster: one instanced draw for every block ─────── */
+  const boxGeo = new BoxGeometry(2, 2, 2); // half-extents == instance scale
+  const massMat = ConcreteMaterial(concreteTex, T.concrete.massTint);
+  const mass = new InstancedMesh(boxGeo, massMat, BLOCK_COUNT);
+  mass.instanceMatrix.setUsage(DynamicDrawUsage);
+  group.add(mass);
+
+  const coreCount = BLOCK_COUNT - ACTUATOR_COUNT;
+  const retracted = LayoutBlocks(new Float32Array(ACTUATOR_COUNT));
+  const blockFrom = retracted.map((b) => b.slice());
+  const blockTo = layout.blocks.map((b) => b.slice());
+  const blockNow = retracted.map((b) => b.slice());
+  const blockDelay = new Float32Array(BLOCK_COUNT);
+  let blockT = 1; // idle until the entrance starts the first rise
+
+  const tmpM = new Matrix4();
+  const tmpP = new Vector3();
+  const tmpS = new Vector3();
+  const IDQ = new Quaternion();
+
+  /**
+   * Writes the current block boxes into the instanced mesh.
+   */
+  function WriteBlocks() {
+    for (let i = 0; i < BLOCK_COUNT; i++) {
+      const b = blockNow[i];
+      tmpP.set(b[0], b[1], b[2]);
+      tmpS.set(b[3], b[4], b[5]);
+      tmpM.compose(tmpP, IDQ, tmpS);
+      mass.setMatrixAt(i, tmpM);
+    }
+    mass.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Starts a staggered tween of every actuator from the blocks as they are
+   * now to the target blocks. Core blocks never move.
+   */
+  function TweenBlocks(target) {
+    for (let i = 0; i < BLOCK_COUNT; i++) {
+      for (let k = 0; k < 6; k++) {
+        blockFrom[i][k] = blockNow[i][k];
+        blockTo[i][k] = target[i][k];
+      }
+      blockDelay[i] = i < coreCount ? 0 : Math.random() * T.morph.blockStagger;
+    }
+    blockT = 0;
+  }
+
+  /**
+   * Advances the block tween by dt and rewrites the instances while it runs.
+   */
+  function StepBlocks(dt) {
+    if (blockT >= 1) return;
+    const total = T.morph.blockDur + T.morph.blockStagger;
+    blockT = Math.min(1, blockT + dt / total);
+    const tSec = blockT * total;
+    for (let i = coreCount; i < BLOCK_COUNT; i++) {
+      const p = Math.max(0, Math.min(1, (tSec - blockDelay[i]) / T.morph.blockDur));
+      // heavy: slow to start, a firm stop
+      const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      for (let k = 0; k < 6; k++) blockNow[i][k] = blockFrom[i][k] + (blockTo[i][k] - blockFrom[i][k]) * e;
+    }
+    WriteBlocks();
+  }
+  WriteBlocks();
+
+  /* ── amber light at the heart of the cluster ─────────────── */
+  const glowLight = new PointLight(new Color(T.copper), T.glow.intensity, T.glow.distance, 1.6);
+  glowLight.position.set(0.1, 0.1, 0.6);
+  group.add(glowLight);
+
+  const glowTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,140,70,1)');
+    grd.addColorStop(0.35, 'rgba(217,107,53,0.35)');
+    grd.addColorStop(1, 'rgba(217,107,53,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+    return new CanvasTexture(c);
+  })();
+  const glow = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, fog: false })
+  );
+  glow.renderOrder = 1;
+  scene.add(glow);
+
+  /* ── the relief wall ─────────────────────────────────────── */
+  const W = isDesktop
+    ? { cols: T.wall.cols, rows: T.wall.rows, cell: T.wall.cell }
+    : { cols: T.wall.colsMobile, rows: T.wall.rowsMobile, cell: T.wall.cellMobile };
+  const wallBlocks = PartitionWall(W.cols, W.rows, 5);
+  const wallMat = ConcreteMaterial(concreteTex, T.concrete.wallTint);
+  wallMat.userData.uniforms.uFadeLeft.value = isDesktop ? 1 : 0;
+  const wall = new InstancedMesh(boxGeo, wallMat, wallBlocks.length);
+  wall.instanceMatrix.setUsage(DynamicDrawUsage);
+  const wallGroup = new Group();
+  wallGroup.position.set(T.wall.offsetX, 0, T.wall.z);
+  wallGroup.rotation.set(T.wall.tilt, T.wall.yaw, 0);
+  wallGroup.add(wall);
+  scene.add(wallGroup);
+
+  /* one depth per wall block per layout; edges of the wall reach further
+     than its middle, so the frame is heavy and the centre stays quiet */
+  const wallDepths = layouts.map((_, li) =>
+    wallBlocks.map((b) => {
+      const cx = (b.x + b.w / 2) / W.cols - 0.5;
+      const cy = (b.y + b.h / 2) / W.rows - 0.5;
+      const edge = Math.min(1, Math.max(Math.abs(cx) * 1.6, Math.abs(cy) * 1.9));
+      const n = Math.abs(Math.sin((b.r * 91.7 + li * 3.31) * 12.9898)) % 1;
+      const out = n > 0.45 ? (n - 0.45) / 0.55 : 0;
+      return T.wall.minDepth + out * (0.35 + edge * 0.65) * T.wall.maxDepth;
+    })
+  );
+  const wallFrom = new Float32Array(wallBlocks.length).fill(T.wall.minDepth);
+  const wallTo = new Float32Array(wallBlocks.length).fill(T.wall.minDepth);
+  const wallNow = new Float32Array(wallBlocks.length).fill(T.wall.minDepth);
+  const wallDelay = wallBlocks.map(() => Math.random() * T.morph.blockStagger);
+
+  /**
+   * Writes the current pillar depths into the wall's instances. Each block
+   * grows out of the wall plane toward the camera.
+   */
+  function WriteWall() {
+    const c = W.cell;
+    const gap = 0.025;
+    for (let i = 0; i < wallBlocks.length; i++) {
+      const b = wallBlocks[i];
+      const d = wallNow[i];
+      tmpP.set((b.x + b.w / 2 - W.cols / 2) * c, (b.y + b.h / 2 - W.rows / 2) * c, d / 2);
+      tmpS.set((b.w * c) / 2 - gap, (b.h * c) / 2 - gap, d / 2);
+      tmpM.compose(tmpP, IDQ, tmpS);
+      wall.setMatrixAt(i, tmpM);
+    }
+    wall.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Starts the wall tween toward the given layout's depths.
+   */
+  function TweenWall(li) {
+    for (let i = 0; i < wallBlocks.length; i++) {
+      wallFrom[i] = wallNow[i];
+      wallTo[i] = wallDepths[li][i];
+      wallDelay[i] = Math.random() * T.morph.blockStagger;
+    }
+  }
+
+  /**
+   * Advances the wall in lockstep with the block tween (it shares blockT).
+   */
+  function StepWall() {
+    const total = T.morph.blockDur + T.morph.blockStagger;
+    const tSec = blockT * total;
+    for (let i = 0; i < wallBlocks.length; i++) {
+      const p = Math.max(0, Math.min(1, (tSec - wallDelay[i]) / T.morph.blockDur));
+      const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      wallNow[i] = wallFrom[i] + (wallTo[i] - wallFrom[i]) * e;
+    }
+    WriteWall();
+  }
+  WriteWall();
 
   /* ── the A* agent (on the BLOOM layer) ────────────────────── */
-  let leaf = shapes[0].leaf;
-  let neighbours = shapes[0].neighbours;
+  let leaf = layout.leaf;
+  let neighbours = layout.neighbours;
   const leafSize = leaf.half * 2 * 0.92;
 
   const boid = new Group();
   const cone = new Mesh(
     new ConeGeometry(leafSize * 0.32, leafSize * 1.05, 6),
-    new MeshBasicMaterial({ color: C_EMBER, transparent: true, opacity: 0 })
+    new MeshBasicMaterial({ color: C_EMBER, transparent: true, opacity: 0, fog: false })
   );
   cone.layers.enable(BLOOM_LAYER);
   boid.add(cone);
@@ -480,22 +685,25 @@ export function initOctree({ canvas, posterEl, onReady }) {
   const goalGeo = new BoxGeometry(leafSize, leafSize, leafSize);
   const goal = new Group();
   const goalFill = new Mesh(goalGeo, new MeshBasicMaterial({
-    color: C_COPPER, transparent: true, opacity: T.agent.goalFill, depthWrite: false,
+    color: C_COPPER, transparent: true, opacity: T.agent.goalFill, depthWrite: false, fog: false,
   }));
   const goalEdge = new LineSegments(new EdgesGeometry(goalGeo),
-    new LineBasicMaterial({ color: C_EMBER, transparent: true, opacity: 0.8 }));
+    new LineBasicMaterial({ color: C_EMBER, transparent: true, opacity: 0.8, fog: false }));
   goalEdge.layers.enable(BLOOM_LAYER);
   goal.add(goalFill, goalEdge);
   goal.visible = false;
   group.add(goal);
 
   const PATH_MAX = 1024;
-  function makePath(max, bloom) {
+  /**
+   * Creates one path polyline (the dim full route, or the hot travelled part).
+   */
+  function MakePath(max, bloom) {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(PATH_MAX * 3), 3));
     g.setDrawRange(0, 0);
     const l = new Line(g, new LineBasicMaterial({
-      color: bloom ? C_EMBER : C_COPPER, transparent: true, opacity: 0, depthTest: false,
+      color: bloom ? C_EMBER : C_COPPER, transparent: true, opacity: 0, depthTest: false, fog: false,
     }));
     l.renderOrder = 3;
     l.userData.max = max;
@@ -503,8 +711,8 @@ export function initOctree({ canvas, posterEl, onReady }) {
     group.add(l);
     return l;
   }
-  const pathDim = makePath(0.16, false);
-  const pathHot = makePath(0.75, true);
+  const pathDim = MakePath(0.16, false);
+  const pathHot = MakePath(0.75, true);
 
   const TRAIL_N = T.agent.trailCount;
   const trailGeo = new BufferGeometry();
@@ -534,14 +742,22 @@ export function initOctree({ canvas, posterEl, onReady }) {
   trail.layers.enable(BLOOM_LAYER);
   group.add(trail);
   const trailAge = new Float32Array(TRAIL_N).fill(1);
-  let trailHead = 0, trailTimer = 0;
+  let trailHead = 0;
+  let trailTimer = 0;
 
-  let path = null, smooth = null, segLen = null, travel = 0, totalLen = 0;
+  let path = null;
+  let smooth = null;
+  let segLen = null;
+  let travel = 0;
+  let totalLen = 0;
   let cursorCell = Math.floor(leaf.cells.length * 0.31);
   const dirV = new Vector3(0, 1, 0);
   const UP = new Vector3(0, 1, 0);
 
-  function writeLine(line, pts, n) {
+  /**
+   * Copies the first n points of a polyline into a Line's geometry.
+   */
+  function WriteLine(line, pts, n) {
     const a = line.geometry.getAttribute('position');
     const c = Math.min(n, PATH_MAX);
     for (let i = 0; i < c; i++) a.setXYZ(i, pts[i][0], pts[i][1], pts[i][2]);
@@ -549,7 +765,11 @@ export function initOctree({ canvas, posterEl, onReady }) {
     line.geometry.setDrawRange(0, c);
   }
 
-  function nextPath() {
+  /**
+   * Picks a new goal leaf and runs A* to it across the current layout's
+   * leaf graph, smoothing the route for the agent to follow.
+   */
+  function NextPath() {
     for (let k = 0; k < 8; k++) {
       const gi = Math.floor(Math.random() * leaf.cells.length);
       const found = aStar(leaf.cells, neighbours, cursorCell, gi);
@@ -558,13 +778,14 @@ export function initOctree({ canvas, posterEl, onReady }) {
         smooth = chaikin(chaikin(found.map((i) => [leaf.cells[i].x, leaf.cells[i].y, leaf.cells[i].z])));
         segLen = [0];
         for (let i = 1; i < smooth.length; i++) {
-          const a = smooth[i - 1], b = smooth[i];
+          const a = smooth[i - 1];
+          const b = smooth[i];
           segLen.push(segLen[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
         }
         totalLen = segLen[segLen.length - 1];
         travel = 0;
-        writeLine(pathDim, smooth, smooth.length);
-        writeLine(pathHot, smooth, 1);
+        WriteLine(pathDim, smooth, smooth.length);
+        WriteLine(pathHot, smooth, 1);
         const g = leaf.cells[gi];
         goal.position.set(g.x, g.y, g.z);
         goal.visible = true;
@@ -575,19 +796,23 @@ export function initOctree({ canvas, posterEl, onReady }) {
     path = null;
   }
 
-  function moveBoid(dt) {
+  /**
+   * Moves the agent along its smoothed route and drops trail points.
+   */
+  function MoveBoid(dt) {
     if (!smooth) return;
     travel = Math.min(travel + T.agent.speed * dt, totalLen);
     let i = 1;
     while (i < segLen.length - 1 && segLen[i] < travel) i++;
-    const a = smooth[i - 1], b = smooth[i];
+    const a = smooth[i - 1];
+    const b = smooth[i];
     const span = Math.max(segLen[i] - segLen[i - 1], 1e-5);
     const t = (travel - segLen[i - 1]) / span;
     boid.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
     dirV.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
     cone.quaternion.setFromUnitVectors(UP, dirV);
     uAgent.value.copy(boid.position);
-    writeLine(pathHot, smooth, i + 1);
+    WriteLine(pathHot, smooth, i + 1);
 
     trailTimer += dt;
     if (trailTimer > T.agent.trailLife / TRAIL_N) {
@@ -598,14 +823,14 @@ export function initOctree({ canvas, posterEl, onReady }) {
       trailAge[trailHead] = 0;
       trailHead = (trailHead + 1) % TRAIL_N;
     }
-    if (travel >= totalLen) nextPath();
+    if (travel >= totalLen) NextPath();
   }
 
-  /* ══ the dissolve ═══════════════════════════════════════════
-     When the mass changes, a stream of points leaves the old cell
-     centres and lands on the new ones, while the incoming lattice
-     redraws itself with its own per-cell stagger. */
-  const FLOW_N = T.morph.flowCount;
+  /* ══ the swarm ══════════════════════════════════════════════
+     On a layout change, fragments of the old lattice's edges fly to
+     fragments of the new lattice's edges, each with its own delay and a
+     small detour, while the blocks move under them. */
+  const FLOW_N = isDesktop ? T.morph.flowCount : T.morph.flowCountMobile;
   const FLOW_V = FLOW_N * 2; // a fragment is a segment: two vertices
   const flowGeo = new BufferGeometry();
   flowGeo.setAttribute('position', new BufferAttribute(new Float32Array(FLOW_V * 3), 3));
@@ -615,21 +840,17 @@ export function initOctree({ canvas, posterEl, onReady }) {
   const flowDir = new Float32Array(FLOW_V * 3);
   for (let i = 0; i < FLOW_N; i++) {
     const d = Math.random();
-    // random point on a sphere — the detour each particle takes
+    // random point on a sphere: the detour this fragment takes
     const u = Math.random() * 2 - 1;
     const th = Math.random() * Math.PI * 2;
     const r = Math.sqrt(1 - u * u);
     const mag = 0.45 + Math.random() * 0.55;
-    const dx = Math.cos(th) * r * mag;
-    const dy = u * mag;
-    const dz = Math.sin(th) * r * mag;
-    // both ends of the fragment share a delay and a detour
     for (let v = 0; v < 2; v++) {
       const j = i * 2 + v;
       flowDelay[j] = d;
-      flowDir[j * 3] = dx;
-      flowDir[j * 3 + 1] = dy;
-      flowDir[j * 3 + 2] = dz;
+      flowDir[j * 3] = Math.cos(th) * r * mag;
+      flowDir[j * 3 + 1] = u * mag;
+      flowDir[j * 3 + 2] = Math.sin(th) * r * mag;
     }
   }
   flowGeo.setAttribute('aDelay', new BufferAttribute(flowDelay, 1));
@@ -637,15 +858,12 @@ export function initOctree({ canvas, posterEl, onReady }) {
   const flowMat = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    /* deliberately NOT additive: thousands of overlapping points sum to
-       white almost immediately, which is what turned the dissolve into
-       a fireball. Normal blending keeps every particle legible. */
+    /* normal blending on purpose: additive sums thousands of fragments to
+       white and turns the swarm into a fireball */
     uniforms: {
       uT: { value: 1 },
       uOpacity: { value: 0 },
       uSpread: { value: T.morph.spread },
-      uFromMat: { value: new Matrix4() },
-      uToMat: { value: new Matrix4() },
       uColor: { value: new Color('#e8e2dc') },
       uHot: { value: C_EMBER.clone() },
     },
@@ -653,22 +871,14 @@ export function initOctree({ canvas, posterEl, onReady }) {
       attribute vec3 aFrom; attribute vec3 aTo; attribute float aDelay;
       attribute vec3 aDir;
       uniform float uT; uniform float uSpread;
-      uniform mat4 uFromMat; uniform mat4 uToMat;
       varying float vA;
       varying float vT;
       void main() {
         // a long stagger: the swarm leaves in waves rather than at once
         float t = clamp((uT - aDelay * 0.62) / 0.38, 0.0, 1.0);
         float e = t * t * (3.0 - 2.0 * t);
-        /* endpoints are resolved through each container's world matrix,
-           so the stream stays attached to both masses while they move —
-           the one you are leaving drifts off with the page, the one you
-           are entering settles into its own anchor */
-        vec3 A = (uFromMat * vec4(aFrom, 1.0)).xyz;
-        vec3 B = (uToMat * vec4(aTo, 1.0)).xyz;
-        vec3 pos = mix(A, B, e);
+        vec3 pos = mix(aFrom, aTo, e);
         pos += aDir * sin(e * 3.14159) * uSpread;
-        // fade in fast, hold bright across the journey, fade out at the end
         vA = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t));
         vT = t;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -687,23 +897,30 @@ export function initOctree({ canvas, posterEl, onReady }) {
       }`,
   });
   const flow = new LineSegments(flowGeo, flowMat);
-  /* positions live entirely in the shader, so the geometry's bounding
-     sphere is a zero-radius point at the origin — leave culling on and
-     the whole swarm vanishes whenever the object nears a screen edge */
+  /* positions live in the shader, so the bounding sphere is meaningless */
   flow.frustumCulled = false;
   flow.renderOrder = 4;
   flow.visible = false;
-  scene.add(flow);
+  group.add(flow);
   let flowT = 1;
+  let prevLI = -1;
 
-  function goShape(next, leaving) {
-    if (next === SH || !shapes[next]) return;
+  /**
+   * Moves the architecture to layout `next`: blocks and wall start their
+   * tween, the swarm is seeded from the old lattice to the new one, and the
+   * new lattice waits for the swarm before it draws in.
+   */
+  function GoLayout(next) {
+    if (next === LI || !layouts[next]) return;
     const aF = flowGeo.getAttribute('aFrom');
     const aT = flowGeo.getAttribute('aTo');
-    const a0 = [0, 0, 0], a1 = [0, 0, 0], b0 = [0, 0, 0], b1 = [0, 0, 0];
+    const a0 = [0, 0, 0];
+    const a1 = [0, 0, 0];
+    const b0 = [0, 0, 0];
+    const b1 = [0, 0, 0];
     for (let i = 0; i < FLOW_N; i++) {
-      sampleFragment(shapes[SH], a0, a1);
-      sampleFragment(shapes[next], b0, b1);
+      SampleFragment(layouts[LI], a0, a1);
+      SampleFragment(layouts[next], b0, b1);
       aF.setXYZ(i * 2, a0[0], a0[1], a0[2]);
       aF.setXYZ(i * 2 + 1, a1[0], a1[1], a1[2]);
       aT.setXYZ(i * 2, b0[0], b0[1], b0[2]);
@@ -714,34 +931,23 @@ export function initOctree({ canvas, posterEl, onReady }) {
     flowT = 0;
     flow.visible = true;
 
-    /* hand the outgoing lattice to the ghost, pinned to the scene we
-       are leaving; the incoming one belongs to the live container */
-    ghostFixed.x = now_.x;
-    ghostFixed.y = now_.y;
-    ghostFixed.s = group.scale.x; // its drawn size, fit and intro included
-    ghostFixed.scrollY = window.scrollY;
-    ghostFixed.dir = scrollDir;
-    for (const l of shapes[SH].lines) ghost.add(l);
-    for (const l of shapes[next].lines) group.add(l);
+    prevLI = LI;
+    layouts[LI].leaving = true;
+    LI = next;
+    layout = layouts[LI];
+    layout.leaving = false;
+    layout.drawT = -0.5; // hold while the swarm arrives
+    layout.lines.forEach((l) => (l.visible = true));
 
-    shapes[next].drawT = -0.5; // hold while the swarm arrives
-    SH = next;
-    levels = shapes[SH].levels;
-    totalNodes = shapes[SH].totalNodes;
-    levelLines = shapes[SH].lines;
-    leaf = shapes[SH].leaf;
-    neighbours = shapes[SH].neighbours;
-    cum = shapes[SH].cum;
+    TweenBlocks(layout.blocks);
+    TweenWall(LI);
+
+    leaf = layout.leaf;
+    neighbours = layout.neighbours;
     // the agent's graph just changed under it
     path = null;
     smooth = null;
     cursorCell = (Math.random() * leaf.cells.length) | 0;
-
-    if (reduced) {
-      flowT = 1;
-      flow.visible = false;
-      renderStatic();
-    }
   }
 
   /* ══ selective bloom: half-res, two-pass blur, additive ═════ */
@@ -781,9 +987,9 @@ export function initOctree({ canvas, posterEl, onReady }) {
   const quad = new Mesh(new PlaneGeometry(2, 2), blurMat);
   quad.frustumCulled = false;
   quadScene.add(quad);
-  let bloomOn = desktop.matches && !reduced;
+  const bloomOn = isDesktop && !reduced;
 
-  /* ══ DOM anchoring — CSS owns where the object lives ════════ */
+  /* ══ DOM anchoring: CSS owns where the object lives ════════ */
   const anchorEls = new Map();
   document.querySelectorAll('[data-oct-anchor]').forEach((el) => {
     anchorEls.set(el.dataset.octAnchor, el);
@@ -792,24 +998,26 @@ export function initOctree({ canvas, posterEl, onReady }) {
   let target = STATES.hero;
 
   const want = { x: 0, y: 0, s: 1 };
-  const now_ = { x: 0, y: 0, s: 1 };
 
-  function readAnchor() {
+  /**
+   * Converts the active anchor's screen rect into a world position and
+   * scale for the cluster.
+   */
+  function ReadAnchor() {
     const el = anchorEls.get(activeName);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
     if (!el || w === 0 || h === 0) return;
     const r = el.getBoundingClientRect();
     const visH = 2 * Math.tan(((camera.fov / 2) * Math.PI) / 180) * camera.position.z;
     const visW = visH * camera.aspect;
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    want.x = (cx / w - 0.5) * visW;
-    want.y = -(cy / h - 0.5) * visH;
+    want.x = ((r.left + r.width / 2) / w - 0.5) * visW;
+    want.y = -((r.top + r.height / 2) / h - 0.5) * visH;
     // the anchor's width sets the object's on-screen size
     want.s = ((r.width / w) * visW) / (ROOT_HALF * 2);
   }
 
-  /* ── chapter observer ─────────────────────────────────────── */
+  /* ── chapter observer: chapters change brightness, never the shape ── */
   const chapters = document.querySelectorAll('[data-oct-state]');
   const io = new IntersectionObserver(
     (es) => {
@@ -817,10 +1025,9 @@ export function initOctree({ canvas, posterEl, onReady }) {
         if (!e.isIntersecting) continue;
         const n = e.target.dataset.octState;
         if (STATES[n]) {
-          const leaving = activeName; // before we overwrite it
           activeName = n;
           target = STATES[n];
-          if (SCENE_SHAPE[n] !== undefined) goShape(SCENE_SHAPE[n], leaving);
+          if (reduced) RenderStatic();
         }
       }
     },
@@ -842,16 +1049,31 @@ export function initOctree({ canvas, posterEl, onReady }) {
 
   /* ── readouts ─────────────────────────────────────────────── */
   const readouts = [...document.querySelectorAll('[data-oct-readout]')];
+  const nodeEls = [...document.querySelectorAll('[data-oct-nodes]')];
+  const layoutEls = [...document.querySelectorAll('[data-oct-layout]')];
   let lastRead = '';
-  function say(txt) {
+
+  /**
+   * Updates every readout element, skipping the DOM when nothing changed.
+   */
+  function Say(txt) {
     if (txt === lastRead) return;
     lastRead = txt;
     for (const el of readouts) el.textContent = txt;
   }
-  let cum = shapes[0].cum;
 
-  let baseFov = T.fov;
-  /* dolly runs once, when the preloader hands over */
+  /**
+   * Updates the node count and layout number in the hero's annotations.
+   */
+  function SayMeta(nodes) {
+    const n = String(nodes);
+    const l = `${String(LI + 1).padStart(2, '0')} / ${String(layouts.length).padStart(2, '0')}`;
+    for (const el of nodeEls) if (el.textContent !== n) el.textContent = n;
+    for (const el of layoutEls) if (el.textContent !== l) el.textContent = l;
+  }
+
+  const baseFov = T.fov;
+  /* the dolly runs once, when the preloader hands over */
   let dolly = reduced ? null : { t: 0 };
   let introEase = reduced ? 1 : 0;
   let rollNow = 0;
@@ -859,14 +1081,25 @@ export function initOctree({ canvas, posterEl, onReady }) {
     camera.position.z = T.dolly.fromZ;
     camera.fov = T.dolly.fromFov;
     camera.updateProjectionMatrix();
-    document.addEventListener('site:ready', () => { if (dolly) dolly.go = true; }, { once: true });
+    const go = () => {
+      if (!dolly || dolly.go) return;
+      dolly.go = true;
+      // the architecture rises as the camera pulls back
+      TweenBlocks(layout.blocks);
+      TweenWall(LI);
+    };
+    document.addEventListener('site:ready', go, { once: true });
     // never strand the entrance if the ready event is missed
-    setTimeout(() => { if (dolly) dolly.go = true; }, 7000);
+    setTimeout(go, 7000);
   }
 
   /* ── size ─────────────────────────────────────────────────── */
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+  /**
+   * Matches the renderer, camera and bloom targets to the canvas size.
+   */
+  function Resize() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -876,170 +1109,138 @@ export function initOctree({ canvas, posterEl, onReady }) {
     const bh = Math.max(1, Math.floor(h * dpr * T.bloom.scale));
     rtA.setSize(bw, bh);
     rtB.setSize(bw, bh);
-    readAnchor();
-    if (reduced) renderStatic();
+    massMat.userData.uniforms.uRes.value.set(w * dpr, h * dpr);
+    wallMat.userData.uniforms.uRes.value.set(w * dpr, h * dpr);
+    ReadAnchor();
+    if (reduced) RenderStatic();
   }
-  resize();
-  window.addEventListener('resize', resize);
-  new ResizeObserver(resize).observe(canvas);
-  let scrollDir = 1;
-  let lastScrollY = window.scrollY;
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    if (y !== lastScrollY) {
-      scrollDir = y > lastScrollY ? 1 : -1;
-      lastScrollY = y;
-    }
-    readAnchor();
-  }, { passive: true });
-  /* no loop runs under reduced motion, so redraw on scroll instead, or
-     the object stays wherever the first frame put it */
+  Resize();
+  window.addEventListener('resize', Resize);
+  new ResizeObserver(Resize).observe(canvas);
+  window.addEventListener('scroll', ReadAnchor, { passive: true });
+  /* no loop runs under reduced motion, so redraw on scroll instead */
   if (reduced) {
     let queued = false;
     window.addEventListener('scroll', () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; renderStatic(); });
+      requestAnimationFrame(() => { queued = false; RenderStatic(); });
     }, { passive: true });
   }
 
   /* ── loop ─────────────────────────────────────────────────── */
-  const cur = { levels: [0, 0, 0, 0, 0], solid: 1, contract: 0, spin: 0.05, plexus: 0, dim: 0 };
+  const cur = { levels: [0, 0, 0, 0, 0], dim: 0, mass: 0, wall: 0 };
   let loadT = reduced ? Infinity : 0;
-  let spin = 0, agentA = 0, frame = 0, running = true, announced = false;
+  let agentA = 0;
+  let running = true;
+  let announced = false;
+  let holdT = 0;
   let last = performance.now();
+  let clock = 0;
 
-  function relink(t) {
-    const { base, live, seed, count } = plex;
-    const [, , ] = T.plexus.spawn;
-    for (let i = 0; i < count; i++) {
-      live[i * 3] = base[i * 3] + Math.cos(t * T.plexus.oscFreq * 0.6 + seed[i]) * T.plexus.oscAmp * 0.4;
-      live[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * T.plexus.oscFreq + seed[i]) * T.plexus.oscAmp;
-      live[i * 3 + 2] = base[i * 3 + 2];
-    }
-    plex.points.geometry.getAttribute('position').needsUpdate = true;
+  /**
+   * Places the cluster on its anchor and poses it: a fixed axonometric
+   * angle with a slow sway, pointer parallax, and a roll per step.
+   */
+  function PoseGroup() {
+    group.position.set(want.x, want.y, 0);
+    const introScale = T.fit * (T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase);
+    group.scale.setScalar(want.s * introScale);
+    const sway = reduced ? 0 : Math.sin(clock * T.pose.swayFreq * Math.PI * 2) * T.pose.sway;
+    group.rotation.set(T.pose.tilt + par.y * 0.5, T.pose.yaw + sway + par.x + rollNow, -0.03);
+    wallGroup.rotation.set(T.wall.tilt + par.y * 0.25, T.wall.yaw + par.x * 0.35, 0);
 
-    if (frame % T.plexus.relinkEvery === 0) {
-      const la = plex.links.geometry.getAttribute('position');
-      const md2 = T.plexus.maxLinkDist * T.plexus.maxLinkDist;
-      let n = 0;
-      for (let a = 0; a < count && n < T.plexus.maxLinks; a++) {
-        for (let b = a + 1; b < count && n < T.plexus.maxLinks; b++) {
-          const dx = live[a * 3] - live[b * 3];
-          const dy = live[a * 3 + 1] - live[b * 3 + 1];
-          const dz = live[a * 3 + 2] - live[b * 3 + 2];
-          if (dx * dx + dy * dy + dz * dz > md2) continue;
-          la.setXYZ(n * 2, live[a * 3], live[a * 3 + 1], live[a * 3 + 2]);
-          la.setXYZ(n * 2 + 1, live[b * 3], live[b * 3 + 1], live[b * 3 + 2]);
-          n++;
-        }
-      }
-      la.needsUpdate = true;
-      plex.links.geometry.setDrawRange(0, n * 2);
-    }
+    // the glow sits just behind the cluster and scales with it
+    const s = group.scale.x;
+    glow.position.set(want.x, want.y, -1.2);
+    glow.scale.setScalar(s * ROOT_HALF * 3.2);
   }
 
-  function tick(nowMs) {
+  /**
+   * One frame: load animation, layout cycle, tweens, chapter state,
+   * entrance dolly, anchoring, the agent, then render.
+   */
+  function Tick(nowMs) {
     if (!running) return;
     const dt = Math.min((nowMs - last) / 1000, 0.05);
     last = nowMs;
-    frame++;
-    const t = nowMs / 1000;
+    clock += dt;
 
-    /* load animation */
+    /* the first build: levels draw in one after another */
     if (loadT !== Infinity) {
       loadT += dt;
       const lt = loadT - T.load.delay;
-      let lvl = 0, nodes = 1;
-      levelLines.forEach((l, i) => {
+      let lvl = 0;
+      let nodes = 1;
+      layout.lines.forEach((l, i) => {
         const p = Math.max(0, Math.min(1, (lt - i * T.load.step) / T.load.dur));
         l.material.uniforms.uProgress.value = EASE_OUT(p);
-        if (p > 0.05) { lvl = i; nodes = cum[i]; }
+        if (p > 0.05) { lvl = i; nodes = layout.cum[i]; }
       });
-      cur.solid = 1 - Math.max(0, Math.min(1, (lt - T.load.solidFrom) / (T.load.solidTo - T.load.solidFrom)));
-      say(`LEVEL 0${lvl} / 0${MAX_LEVEL} · ${nodes} NODES`);
+      Say(`LEVEL 0${lvl} / 0${MAX_LEVEL} · ${nodes} NODES`);
+      SayMeta(nodes);
       if (lt > MAX_LEVEL * T.load.step + T.load.dur + 0.2) loadT = Infinity;
-    } else {
-      levelLines.forEach((l) => (l.material.uniforms.uProgress.value = 1));
     }
     const done = loadT === Infinity;
 
-    /* ── the mass, and the dissolve between masses ────────────
-       The outgoing lattice fades, the incoming one redraws itself
-       with its own per-cell stagger, and a stream of points carries
-       the old cell centres onto the new ones. */
-    for (let i = 0; i < shapes.length; i++) {
-      const sh = shapes[i];
-      /* During a hand-off the source holds its form while it sheds and
-         only lets go late, and the target builds as the swarm lands —
-         that simultaneity is the whole effect. */
-      let want = i === SH ? 1 : 0;
-      if (flowT < 1) {
-        if (i === SH) want = smooth01(flowT, 0.12, 0.85);
-        else if (shapes[i].lines[0].parent === ghost) want = 1 - smooth01(flowT, 0.5, 1.0);
-      }
-      sh.alpha += (want - sh.alpha) * (1 - Math.exp(-dt * 3.2));
-      if (sh.drawT < 1) sh.drawT = Math.min(1, sh.drawT + dt / T.morph.drawDur);
-      if (done) {
-        let prog = EASE_OUT(Math.max(0, sh.drawT));
-        // the mass being left behind un-draws itself, cell by cell
-        if (flowT < 1 && sh.lines[0].parent === ghost) {
-          prog = 1 - smooth01(flowT, 0.05, 0.8);
-        }
-        for (const l of sh.lines) l.material.uniforms.uProgress.value = prog;
+    /* the cycle: hold a layout, then push and pull to the next one */
+    if (done && !reduced && flowT >= 1 && blockT >= 1) {
+      holdT += dt;
+      if (holdT > T.cycle.hold) {
+        holdT = 0;
+        GoLayout((LI + 1) % layouts.length);
       }
     }
+
+    StepBlocks(dt);
+    if (blockT < 1 || dolly) StepWall();
+
+    /* lattices: the incoming one waits for the swarm and draws in, the
+       outgoing one un-draws cell by cell as the blocks move */
+    for (let i = 0; i < layouts.length; i++) {
+      const L = layouts[i];
+      let wantA = i === LI ? 1 : 0;
+      if (flowT < 1) {
+        if (i === LI) wantA = smooth01(flowT, 0.12, 0.85);
+        else if (i === prevLI) wantA = 1 - smooth01(flowT, 0.5, 1.0);
+      }
+      L.alpha += (wantA - L.alpha) * (1 - Math.exp(-dt * 3.2));
+      if (L.drawT < 1) L.drawT = Math.min(1, L.drawT + dt / T.morph.drawDur);
+      if (done) {
+        let prog = EASE_OUT(Math.max(0, L.drawT));
+        if (flowT < 1 && i === prevLI) prog = 1 - smooth01(flowT, 0.05, 0.8);
+        for (const l of L.lines) l.material.uniforms.uProgress.value = prog;
+      }
+      const show = L.alpha > 0.003 || i === LI;
+      for (const l of L.lines) l.visible = show;
+    }
     if (flowT < 1) {
-      group.updateMatrixWorld(true);
-      ghost.updateMatrixWorld(true);
-      flowMat.uniforms.uFromMat.value.copy(ghost.matrixWorld);
-      flowMat.uniforms.uToMat.value.copy(group.matrixWorld);
       flowT = Math.min(1, flowT + dt / T.morph.flowDur);
       flowMat.uniforms.uT.value = flowT;
       flowMat.uniforms.uOpacity.value = Math.min(1, Math.sin(flowT * Math.PI) * 1.8);
-      if (flowT >= 1) flow.visible = false;
+      if (flowT >= 1) {
+        flow.visible = false;
+        if (prevLI >= 0) layouts[prevLI].leaving = false;
+      }
     }
 
     const k = 1 - Math.exp(-dt * 3.4);
     /* on a phone, a step dense with copy sinks the object behind it */
     cur.dim += ((document.documentElement.dataset.octDim === '1' ? 1 : 0) - cur.dim) * k;
     const vis = 1 - T.dim * cur.dim;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i <= MAX_LEVEL; i++) {
       const g = done ? target.levels[i] : STATES.hero.levels[i];
       cur.levels[i] += (g - cur.levels[i]) * k;
-      for (const sh of shapes) {
-        sh.lines[i].material.uniforms.uOpacity.value = cur.levels[i] * sh.alpha * vis;
-        sh.lines[i].material.uniforms.uContract.value = cur.contract;
-      }
+      for (const L of layouts) L.lines[i].material.uniforms.uOpacity.value = cur.levels[i] * L.alpha * vis;
     }
-    /* the reveal: a hand-off shows the bare mass, then the octree draws
-       itself around it and the body fades out from under the lattice */
-    const wrap = 1 - smooth01(Math.max(0, shapes[SH].drawT), 0.42, 1);
-    if (done) cur.solid += (Math.max(target.solid, wrap) - cur.solid) * k;
-    cur.contract += ((done ? target.contract : 0) - cur.contract) * k;
-    cur.spin += (target.spin - cur.spin) * k;
-    cur.plexus += ((done ? target.plexus : 0) - cur.plexus) * k;
+    const arrive = dolly ? introEase : 1;
+    cur.mass += (target.mass * arrive - cur.mass) * k;
+    cur.wall += (target.wall * arrive - cur.wall) * k;
+    massMat.userData.uniforms.uBright.value = cur.mass * vis;
+    wallMat.userData.uniforms.uBright.value = cur.wall;
+    glowLight.intensity = T.glow.intensity * cur.mass * vis;
+    glow.material.opacity = T.glow.opacity * cur.mass * vis;
     uLensStrength.value += ((done && canHover && !reduced ? target.lens : 0) - uLensStrength.value) * k;
-
-    solidMat.opacity = cur.solid * vis;
-    solidMat.depthWrite = target.solid > 0.5 || shapes[SH].drawT <= 0;
-    edgeMat.opacity = cur.solid * 0.14 * vis;
-    const bodyOn = cur.solid > 0.01 || uLensStrength.value > 0.02;
-    /* the lattice shader compacts cell centres by mix(c, c*0.22, contract),
-       i.e. a factor of 1 - 0.78*contract. The body has to follow or it
-       bulges out of its own lattice on the contracted scenes. */
-    const bodyScale = 1 - 0.78 * cur.contract;
-    for (let i = 0; i < shapes.length; i++) {
-      const sh = shapes[i];
-      sh.solid.visible = i === SH && bodyOn;
-      sh.edges.visible = i === SH && cur.solid > 0.01;
-      sh.solid.scale.setScalar(bodyScale);
-      sh.edges.scale.setScalar(bodyScale);
-    }
-
-    plex.points.material.uniforms.uOpacity.value = cur.plexus * T.plexus.dotOpacity;
-    plex.links.material.opacity = cur.plexus * T.plexus.linkOpacity;
-    if (!reduced) relink(t);
 
     /* the entrance */
     if (dolly && dolly.go) {
@@ -1052,61 +1253,29 @@ export function initOctree({ canvas, posterEl, onReady }) {
       if (dolly.t >= 1) dolly = null;
     }
 
-    /* DOM anchor drives position + size. Tracked exactly: any easing
-       belongs to the anchor itself (CSS transitions on phones), so the
-       object never lags the page it is pinned to. */
-    readAnchor();
-    now_.x = want.x;
-    now_.y = want.y;
-    now_.s = want.s;
-    /* the mass you are leaving holds its place on the PAGE and scrolls
-       away with it, rather than sticking to the window */
-    if (flowT < 1) {
-      const h = canvas.clientHeight || 1;
-      const visH = 2 * Math.tan(((camera.fov / 2) * Math.PI) / 180) * camera.position.z;
-      const worldPerPx = visH / h;
-      const scrolled = window.scrollY - ghostFixed.scrollY;
-      const exit = ghostFixed.dir * visH * T.morph.exit * smooth01(flowT, 0, T.morph.exitIn);
-      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx + exit, 0);
-      ghost.scale.setScalar(ghostFixed.s);
-      ghost.rotation.copy(group.rotation);
-      ghost.visible = true;
-    } else if (ghost.visible) {
-      ghost.visible = false;
-    }
-
-    group.position.set(now_.x, now_.y, 0);
-    /* the object arrives slightly small and settles into frame */
-    const introScale = T.fit * (T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase);
-    group.scale.setScalar(now_.s * introScale);
-
-    /* the ball rolls when the scene advances a part */
+    ReadAnchor();
     const stepIdx = parseInt(document.documentElement.dataset.octStep || '0', 10) || 0;
     rollNow += (stepIdx * T.roll - rollNow) * k;
-
-    if (!reduced) {
-      spin += cur.spin * dt;
-      par.x += (par.tx - par.x) * (1 - Math.exp(-dt * 2.4));
-      par.y += (par.ty - par.y) * (1 - Math.exp(-dt * 2.4));
-      group.rotation.y = spin + par.x + rollNow;
-      group.rotation.x = TILT + par.y * 0.5;
-      plexGroup.rotation.y = par.x * 0.3;
-      plexGroup.rotation.x = par.y * 0.2;
-    }
+    par.x += (par.tx - par.x) * (1 - Math.exp(-dt * 2.4));
+    par.y += (par.ty - par.y) * (1 - Math.exp(-dt * 2.4));
+    PoseGroup();
 
     /* A* */
-    const going = done && target.traverse && !reduced;
+    const going = done && target.traverse && !reduced && flowT >= 1;
     if (going) {
-      if (!path) nextPath();
+      if (!path) NextPath();
       if (path) {
-        moveBoid(dt);
+        MoveBoid(dt);
         const left = Math.max(0, Math.round(((totalLen - travel) / Math.max(totalLen, 1e-5)) * path.length));
-        say(`A* · ${path.length} NODES · ${left} TO GOAL`);
+        Say(`A* · ${path.length} NODES · ${left} TO GOAL`);
       }
       agentA += (1 - agentA) * k;
     } else {
       agentA += (0 - agentA) * k;
-      if (done) say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${totalNodes} NODES`);
+      if (done) {
+        Say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${layout.totalNodes} NODES`);
+        SayMeta(layout.totalNodes);
+      }
     }
     uAgentAmt.value = agentA;
     cone.material.opacity = agentA * vis;
@@ -1125,13 +1294,16 @@ export function initOctree({ canvas, posterEl, onReady }) {
       goalEdge.material.opacity = 0.62 + 0.18 * Math.sin(nowMs * 0.004);
     }
 
-    render();
+    Render();
 
     if (!announced && done) { announced = true; onReady?.(); }
-    requestAnimationFrame(tick);
+    requestAnimationFrame(Tick);
   }
 
-  function render() {
+  /**
+   * Draws the frame, with the selective bloom pass when the agent is out.
+   */
+  function Render() {
     if (bloomOn && agentA > 0.02) {
       // 1. emissive objects only, at half res
       const oldLayers = camera.layers.mask;
@@ -1167,57 +1339,49 @@ export function initOctree({ canvas, posterEl, onReady }) {
     }
   }
 
-  function renderStatic() {
-    levelLines.forEach((l, i) => {
+  /**
+   * Draws one still frame of the finished first layout. Used when the
+   * visitor prefers reduced motion, so nothing animates.
+   */
+  function RenderStatic() {
+    for (let i = 0; i < BLOCK_COUNT; i++) for (let k = 0; k < 6; k++) blockNow[i][k] = layout.blocks[i][k];
+    WriteBlocks();
+    for (let i = 0; i < wallBlocks.length; i++) wallNow[i] = wallDepths[LI][i];
+    WriteWall();
+    layout.lines.forEach((l, i) => {
+      l.visible = true;
       l.material.uniforms.uProgress.value = 1;
-      l.material.uniforms.uOpacity.value = STATES.hero.levels[i];
+      l.material.uniforms.uOpacity.value = target.levels[i];
     });
-    cur.solid = 0;
-    solidMat.opacity = 0;
-    for (const sh of shapes) { sh.solid.visible = false; sh.edges.visible = false; }
-    plex.points.material.uniforms.uOpacity.value = T.plexus.dotOpacity * 0.7;
-    plex.links.material.opacity = T.plexus.linkOpacity * 0.7;
-    relink(0);
-    say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${totalNodes} NODES`);
-    readAnchor();
-    now_.x = want.x; now_.y = want.y; now_.s = want.s;
-    /* the mass you are leaving holds its place on the PAGE and scrolls
-       away with it, rather than sticking to the window */
-    if (flowT < 1) {
-      const h = canvas.clientHeight || 1;
-      const visH = 2 * Math.tan(((camera.fov / 2) * Math.PI) / 180) * camera.position.z;
-      const worldPerPx = visH / h;
-      const scrolled = window.scrollY - ghostFixed.scrollY;
-      const exit = ghostFixed.dir * visH * T.morph.exit * smooth01(flowT, 0, T.morph.exitIn);
-      ghost.position.set(ghostFixed.x, ghostFixed.y + scrolled * worldPerPx + exit, 0);
-      ghost.scale.setScalar(ghostFixed.s);
-      ghost.rotation.copy(group.rotation);
-      ghost.visible = true;
-    } else if (ghost.visible) {
-      ghost.visible = false;
-    }
-
-    group.position.set(now_.x, now_.y, 0);
-    /* the object arrives slightly small and settles into frame */
-    const introScale = T.fit * (T.dolly.fromScale + (1 - T.dolly.fromScale) * introEase);
-    group.scale.setScalar(now_.s * introScale);
-
-    render();
+    massMat.userData.uniforms.uBright.value = target.mass;
+    wallMat.userData.uniforms.uBright.value = target.wall;
+    glowLight.intensity = T.glow.intensity * target.mass;
+    glow.material.opacity = T.glow.opacity * target.mass;
+    Say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${layout.totalNodes} NODES`);
+    SayMeta(layout.totalNodes);
+    ReadAnchor();
+    PoseGroup();
+    Render();
   }
 
   if (import.meta.env.DEV) {
-    window.__oct = { ghost, group, camera, ghostFixed, cur, solidMat, shapes, get flowT() { return flowT; }, get SH() { return SH; } };
+    window.__oct = {
+      group, wallGroup, camera, layouts, cur, T,
+      go: (n) => GoLayout(n),
+      get LI() { return LI; },
+      get flowT() { return flowT; },
+    };
   }
 
   document.addEventListener('visibilitychange', () => {
     running = document.visibilityState === 'visible';
-    if (running) { last = performance.now(); tick(last); }
+    if (running) { last = performance.now(); Tick(last); }
   });
 
   if (reduced) {
-    renderStatic();
+    RenderStatic();
     onReady?.();
     return;
   }
-  requestAnimationFrame((n) => { last = n; tick(n); });
+  requestAnimationFrame((n) => { last = n; Tick(n); });
 }

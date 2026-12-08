@@ -1,10 +1,16 @@
 ---
+import { existsSync } from 'node:fs';
 import { withBase } from '../lib/site';
 const poster = withBase('/poster-octree.svg');
+
+/* An optional concrete texture for the architecture. When this file is
+   absent the scene draws its own procedural concrete. See docs/AI_ASSETS.md. */
+const concreteFile = 'public/textures/concrete.jpg';
+const concreteUrl = existsSync(concreteFile) ? withBase('/textures/concrete.jpg') : '';
 ---
 
 <div class="stage" aria-hidden="true">
-  <canvas class="stage__canvas" data-oct-canvas></canvas>
+  <canvas class="stage__canvas" data-oct-canvas data-concrete-url={concreteUrl}></canvas>
   <img class="stage__poster" src={poster} alt="" width="1200" height="1200" hidden data-oct-poster />
 </div>
 

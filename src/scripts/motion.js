@@ -118,7 +118,11 @@ function measureRoom() {
     // layout offsets, not rects: immune to scroll position and transforms
     const top = head ? head.offsetTop + head.offsetHeight : 0;
     let copy = Infinity;
-    for (const c of s.children) copy = Math.min(copy, c.offsetTop);
+    for (const c of s.children) {
+      // decorative layers (the hero's scrim) cover the whole step; they are not copy
+      if (c.getAttribute('aria-hidden') === 'true') continue;
+      copy = Math.min(copy, c.offsetTop);
+    }
     const room = s.classList.contains('too-tall') || copy === Infinity ? 0 : copy - top;
     s.dataset.bandTop = String(Math.round(top));
     s.dataset.room = String(Math.max(0, Math.round(room)));

@@ -15,7 +15,7 @@ import path from 'node:path';
 import * as fontkit from 'fontkit';
 import wawoff2 from 'wawoff2';
 import { Resvg } from '@resvg/resvg-js';
-import { buildSourceMesh, buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
+import { BuildLayouts, LayoutBlocks, BlocksToSoup, buildOctree, MAX_LEVEL } from '../src/lib/octree-build.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
@@ -23,15 +23,16 @@ mkdirSync(pub, { recursive: true });
 
 /* dark instrument palette — keep in sync with global.css tokens */
 const INK = '#c6b29e';
-const PAPER = '#0e0d0e';
-const SIGNAL = '#d9682a';
+const PAPER = '#090909';
+const SIGNAL = '#d96b35';
 const SOFT = '#837c75';
 
 /* ------------------------------------------------------------- */
 /* Octree → projected line segments                              */
 /* ------------------------------------------------------------- */
 
-const { positions, triCount } = buildSourceMesh(2);
+// the first layout of the architecture, as the live scene settles on it
+const { positions, triCount } = BlocksToSoup(LayoutBlocks(BuildLayouts(6)[0]));
 const { levels, totalNodes } = buildOctree(positions, triCount, MAX_LEVEL);
 
 // match the scene's resting pose: Euler XYZ (0.32, yaw, -0.06)

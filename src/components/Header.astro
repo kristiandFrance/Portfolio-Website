@@ -7,6 +7,7 @@ const home = withBase('/');
   <div class="hdr__in">
     <a class="hdr__mark" href={home} aria-label="Kristian de France — home">
       <span class="hdr__mark-n">KDF</span>
+      <i class="hdr__mark-bar" aria-hidden="true"></i>
       <span class="hdr__mark-s">Kristian de France</span>
     </a>
 
@@ -30,9 +31,7 @@ const home = withBase('/');
     left: 0;
     right: 0;
     z-index: 80;
-    border-bottom: 1px solid var(--rule-soft);
-    background: linear-gradient(to bottom, var(--ground) 55%, transparent);
-    backdrop-filter: blur(6px);
+    background: linear-gradient(to bottom, rgba(9, 9, 9, 0.85) 40%, transparent);
   }
   .hdr__in {
     max-width: var(--frame);
@@ -53,9 +52,23 @@ const home = withBase('/');
     letter-spacing: 0.14em;
     font-size: 0.9rem;
   }
+  .hdr__mark-n {
+    font-family: var(--name);
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+  }
+  .hdr__mark-bar {
+    align-self: center;
+    width: 1px;
+    height: 0.95rem;
+    margin-inline: 0.5rem;
+    background: var(--text-2);
+  }
   .hdr__mark-s {
     font-family: var(--mono);
-    font-size: 0.625rem;
+    font-size: 0.7rem;
+    color: var(--text-2);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--text-3);
@@ -65,12 +78,21 @@ const home = withBase('/');
     align-items: center;
     gap: 1.5rem;
   }
+  .hdr__ext {
+    color: var(--text);
+  }
   .hdr__cta {
-    padding: 0.6rem 1rem;
+    padding: 0.6rem 1.1rem;
     min-height: 38px;
+    color: var(--text);
+    border: 1px solid var(--signal);
+  }
+  .hdr__cta .btn__lines {
+    border: 0;
   }
   @media (max-width: 47.99rem) {
     .hdr__mark-s,
+    .hdr__mark-bar,
     .hdr__ext {
       display: none;
     }

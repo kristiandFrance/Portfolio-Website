@@ -24,7 +24,7 @@
 @font-face {
   font-family: 'Saira';
   src: url('../assets/fonts/saira-latin-wght-normal.woff2') format('woff2-variations');
-  font-weight: 200 700;
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
@@ -41,10 +41,10 @@
   color-scheme: dark;
 
   /* ground: near-black, biased a touch warm so it agrees with copper */
-  --ground: #0e0d0e;
-  --ground-deep: #080708;
-  --panel: #161517;
-  --panel-2: #1d1b1e;
+  --ground: #090909;
+  --ground-deep: #060606;
+  --panel: #151515;
+  --panel-2: #1c1b1a;
 
   /* the teardown's single most transferable fact: WARM hairlines,
      never white-alpha. This is what reads as brushed metal. */
@@ -52,19 +52,22 @@
   --rule-soft: rgba(198, 178, 158, 0.1);
   --rule-strong: rgba(198, 178, 158, 0.4);
 
-  --text: #f2efec;
+  --text: #f0eee8;
   --text-2: #b6b0aa;
   --text-3: #837c75;
 
   /* one accent. --signal is the legible copper for type and lines
      (4.5:1 on the ground); --signal-deep is Kristian's #B23205 for
      large fills; --ember is the emissive core the 3D glows with. */
-  --signal: #d9682a;
+  --signal: #d96b35;
+  --signal-line: rgba(217, 107, 53, 0.42);
   --signal-deep: #b23205;
   --ember: #ff6a20;
   --signal-dim: rgba(217, 104, 42, 0.12);
 
   --display: 'Play', 'Trebuchet MS', sans-serif;
+  /* the name: heavy geometric sans, the brutalist voice of the hero */
+  --name: 'Saira', 'Arial Black', 'Helvetica Neue', sans-serif;
   --body: 'Saira', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 
@@ -75,6 +78,14 @@
   --frame: 90rem;
   --header-h: 3.5rem;
   --measure: 62ch;
+}
+
+/* Below ~1600px the chapter rail sits inside the frame; give the content
+   a gutter wide enough to clear it, so the rail never touches the copy. */
+@media (min-width: 64rem) and (max-width: 100rem) {
+  :root {
+    --gutter: 4.75rem;
+  }
 }
 
 /* ---- Reset ------------------------------------------------ */
