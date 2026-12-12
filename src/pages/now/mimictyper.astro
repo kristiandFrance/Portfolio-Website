@@ -7,10 +7,8 @@
  */
 import Base from '../../layouts/Base.astro';
 import { SITE, withBase } from '../../lib/site';
+import { MIMICTYPER, MT_PATHS } from '../../lib/mimictyper';
 
-const repo = 'https://github.com/kristiandFrance/MimicTyper';
-const release = `${repo}/releases/tag/v0.1.0`;
-const doc = (p: string) => `${repo}/blob/main/${p}`;
 const media = (f: string) => withBase(`/media/mimictyper/${f}`);
 const sentence =
   'Real typing has structure: fast pairs, slow reaches, bursts through familiar words, and the odd typo caught a key or two later.';
@@ -82,20 +80,18 @@ const stack = [
 ];
 
 const next = [
-  'Phone capture over Wi-Fi, so phone tests arrive without moving files',
   'Timing for three-letter sequences and whole practised words',
   'AZERTY, QWERTZ and Dvorak in both the analysis and the typing',
-  'Real headings and bulleted lists in the target editor',
   'A macOS port; the Windows code already sits behind a platform interface',
 ];
 
-const docs = [
-  { t: 'README', h: `${repo}#readme` },
-  { t: 'Architecture', h: doc('docs/Architecture.md') },
-  { t: 'Typing fingerprint', h: doc('docs/TypingFingerprint.md') },
-  { t: 'Roadmap', h: doc('docs/Roadmap.md') },
-  { t: 'Coding standards', h: doc('docs/CodingStandards.md') },
-  { t: 'Releasing', h: doc('docs/Releasing.md') },
+/* where to get it: the source is private, so these replace the old repo
+   documentation links */
+const getIt = [
+  { t: 'Download for Windows', h: MT_PATHS.download },
+  { t: 'Product page', h: MT_PATHS.product },
+  { t: 'MimicTyper Pro', h: MT_PATHS.pro },
+  { t: MIMICTYPER.supportEmail, h: `mailto:${MIMICTYPER.supportEmail}` },
 ];
 
 const research = [
@@ -116,6 +112,12 @@ const gridLines = Array.from({ length: Math.floor(span / frame) + 1 }, (_, i) =>
 
 <Base title={`MimicTyper — ${SITE.name}`} description="How MimicTyper types documents with a human rhythm and learns one person’s typing fingerprint: a live demo, the fuzzy model, the pipeline and the evidence.">
   <main id="main" class="frame mt">
+    <!-- ── product banner: points readers who want the app to /mimictyper/ ── -->
+    <aside class="mt__get" aria-label="Download MimicTyper">
+      <p><span class="label label--signal">Want to use it?</span> MimicTyper is free for Windows, with an optional Pro add-on.</p>
+      <a class="link" href={MT_PATHS.product}>Download MimicTyper &rarr;</a>
+    </aside>
+
     <!-- ── head ───────────────────────────────────────── -->
     <header class="mt__head">
       <p class="mt__back"><a class="link" href={withBase('/now/')}>&larr; Currently working on</a></p>
@@ -460,9 +462,9 @@ const gridLines = Array.from({ length: Math.floor(span / frame) + 1 }, (_, i) =>
         </p>
       </div>
       <div class="coda__col">
-        <h2 class="label label--signal">Documentation</h2>
+        <h2 class="label label--signal">Get it</h2>
         <ul class="coda__links">
-          {docs.map((d) => <li><a class="link" href={d.h} rel="noopener">{d.t} &#8599;</a></li>)}
+          {getIt.map((g) => <li><a class="link" href={g.h}>{g.t} &rarr;</a></li>)}
         </ul>
       </div>
       <div class="coda__col">
@@ -474,15 +476,15 @@ const gridLines = Array.from({ length: Math.floor(span / frame) + 1 }, (_, i) =>
     </section>
 
     <footer class="end">
-      <p class="end__t">Free and open source, GPL-3.0.</p>
+      <p class="end__t">Free to use, with an optional Pro&nbsp;add-on.</p>
       <div class="end__cta">
-        <a class="btn btn--primary" href={release} rel="noopener">
+        <a class="btn btn--primary" href={MT_PATHS.product}>
           <span class="btn__lines" aria-hidden="true"></span>
           <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
           <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
-          <span class="btn__txt">Download v0.1.0 &#8599;</span>
+          <span class="btn__txt">Download MimicTyper &rarr;</span>
         </a>
-        <a class="link" href={repo} rel="noopener">Source on GitHub &#8599;</a>
+        <a class="link" href={MT_PATHS.pro}>MimicTyper Pro &rarr;</a>
         <a class="link" href={withBase('/now/')}>&larr; Currently working on</a>
       </div>
     </footer>
@@ -502,6 +504,31 @@ const gridLines = Array.from({ length: Math.floor(span / frame) + 1 }, (_, i) =>
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+
+  /* ── product banner ── */
+  .mt__get {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    margin-bottom: 2rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid var(--signal-line);
+    background: var(--signal-dim);
+  }
+  .mt__get p {
+    max-width: none;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+  .mt__get .label {
+    margin-right: 0.8em;
+  }
+  .mt__get .link {
+    min-height: 0;
+    color: var(--text);
   }
 
   /* ── head ── */

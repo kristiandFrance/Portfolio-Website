@@ -66,7 +66,8 @@ const now = defineCollection({
     /** base-relative path of the project's write-up page, if it has one */
     writeup: z.string().optional(),
     repo: z.string().url().optional(),
-    download: z.object({ label: z.string(), href: z.string().url() }).optional(),
+    /** href is a full URL or a base-relative site path, e.g. "/mimictyper/download/" */
+    download: z.object({ label: z.string(), href: z.string() }).optional(),
   }),
 });
 

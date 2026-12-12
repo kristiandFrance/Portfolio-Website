@@ -12,6 +12,14 @@ import { SITE, withBase } from '../../lib/site';
 const entries = (await getCollection('now')).sort((a, b) => a.data.order - b.data.order);
 const [lead, ...rest] = entries;
 const updated = '8 Dec 2026';
+
+/**
+ * Resolves a content link: site paths ("/...") get the deploy base,
+ * full URLs pass through unchanged.
+ */
+function SiteHref(href: string): string {
+  return href.startsWith('/') ? withBase(href) : href;
+}
 const title = `Currently working on — ${SITE.name}`;
 const description = lead
   ? `What Kristian de France is building right now: ${lead.data.title}. ${lead.data.pitch}`
@@ -69,8 +77,8 @@ const description = lead
                 </a>
               )}
               {lead.data.download && (
-                <a class="link" href={lead.data.download.href} rel="noopener">
-                  {lead.data.download.label} &#8599;
+                <a class="link" href={SiteHref(lead.data.download.href)}>
+                  {lead.data.download.label} &rarr;
                 </a>
               )}
               {lead.data.repo && (

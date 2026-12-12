@@ -6,7 +6,7 @@ summary: >-
   noticed and fixed, and a typing fingerprint learned from a few typing
   tests by a fuzzy-logic model. Written in modern C++ with a Vulkan-rendered
   Dear ImGui interface.
-status: 'v0.1.0 · public release'
+status: 'v0.1.0 · free, with an optional Pro add-on'
 order: 0
 facts:
   - { label: 'Language', value: 'C++ · MSBuild' }
@@ -14,7 +14,7 @@ facts:
   - { label: 'Also', value: 'Box2D · SQLite · doctest' }
   - { label: 'Platform', value: 'Windows 10 / 11' }
   - { label: 'Tests', value: '107 cases · ~15,000 assertions' }
-  - { label: 'Licence', value: 'GPL-3.0' }
+  - { label: 'Licence', value: 'Free to use · Pro add-on' }
 shot:
   src: '/media/mimictyper/preview-dark.webp'
   alt: 'MimicTyper in its dark theme: a document in the live preview on the left, typing-style sliders on the right, and the keystroke pile of fallen letter tiles along the bottom'
@@ -22,8 +22,7 @@ shot:
   width: 1280
   height: 800
 writeup: '/now/mimictyper/'
-repo: 'https://github.com/kristiandFrance/MimicTyper'
 download:
-  label: 'Download v0.1.0'
-  href: 'https://github.com/kristiandFrance/MimicTyper/releases/tag/v0.1.0'
+  label: 'Download for Windows'
+  href: '/mimictyper/download/'
 ---

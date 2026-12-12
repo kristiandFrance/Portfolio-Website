@@ -82,6 +82,13 @@ const outside = [
         <span class="nav__feat-t">MimicTyper</span>
         <span class="nav__d">v0.1.0 &middot; live typing demo, the model, the pipeline</span>
       </a>
+      <a class="nav__prod" href={withBase('/mimictyper/')} data-nav-item="mimictyper-get">
+        <img src={withBase('/media/mimictyper/icon.png')} width="256" height="256" alt="" />
+        <span>
+          <span class="nav__prod-t">Download MimicTyper &rarr;</span>
+          <span class="nav__d">Free for Windows &middot; types like a person, learns to type like you</span>
+        </span>
+      </a>
       <a class="link nav__all" href={withBase('/now/')} data-nav-item="now">Everything in progress &rarr;</a>
     </aside>
 
@@ -116,12 +123,14 @@ const outside = [
     let closeTimer = 0;
 
     /**
-     * Works out which row is "here": the Now pages by path, a case study as
-     * Shipped work, and on the home page the chapter the rail has lit.
+     * Works out which row is "here": the Now pages and the MimicTyper
+     * product page by path, a case study as Shipped work, and on the home
+     * page the chapter the rail has lit.
      */
     function CurrentItem(): string {
       const path = location.pathname;
       if (/\/now\/mimictyper\/?$/.test(path)) return 'mimictyper';
+      if (/\/mimictyper\/?$/.test(path)) return 'mimictyper-get';
       if (/\/now\/?$/.test(path)) return 'now';
       if (/\/work\//.test(path)) return 'work';
       const lit = document.querySelector<HTMLElement>('.rail li.on');
@@ -457,6 +466,44 @@ const outside = [
     grid-column: 1;
     margin-top: 0.4rem;
   }
+  /* the product row: app icon beside a short download line */
+  .nav__prod {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--rule-soft);
+    color: var(--text-2);
+    transition: color 0.2s, padding 0.3s var(--ease);
+  }
+  .nav__prod img {
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: none;
+  }
+  .nav__prod > span {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .nav__prod .nav__d {
+    grid-column: 1;
+  }
+  .nav__prod-t {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--signal);
+  }
+  .nav__prod:hover,
+  .nav__prod:focus-visible {
+    padding-left: 0.5rem;
+  }
+  .nav__prod:hover .nav__prod-t,
+  .nav__prod:focus-visible .nav__prod-t,
+  .nav__prod[aria-current] .nav__prod-t {
+    color: var(--text);
+  }
   .nav__all {
     justify-self: start;
     margin-top: 1.2rem;
@@ -536,6 +583,7 @@ const outside = [
     .nav__foot,
     .nav__list a,
     .nav__feat,
+    .nav__prod,
     .hdr__menu-l i {
       transition: none;
     }
