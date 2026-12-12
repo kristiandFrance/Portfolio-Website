@@ -154,6 +154,30 @@ const T = {
 
   /* restrained amber bounce light at the zone */
   glow: { intensity: 8, reach: 3.2, opacity: 0.16 },
+
+  /* the 404 page's corrupted octree (mode 'lost'): regions of the lattice
+     fail and rebuild as a slow field drifts through the zone, cells on the
+     failing frontier come loose, and the voxels and a few concrete
+     fragments drift off their grid */
+  corrupt: {
+    threshold: 0.45, // field value above which a cell is missing
+    frontier: 0.35, // width of the band of loosened cells before a gap
+    shift: 0.11, // how far a frontier cell is pushed out, in zone units
+    broken: 0.7, // share of frontier edges drawn with a gap in them
+    ramp: 2.6, // seconds for the decay to set in once the lattice has built
+    hold: 12, // a slower reconfiguration cycle than the home page's
+    voxels: 20,
+    voxelOpacity: 0.36,
+    voxelDrift: 0.16, // how far a loose voxel floats off its cell
+    fragments: 7,
+    fragmentsMobile: 5,
+    edged: 3, // fragments that carry copper edges
+    nodes: 9, // pulsing amber nodes on the lattice
+    dust: 110,
+    dustMobile: 44,
+    swarm: 56,
+    swarmMobile: 26,
+  },
 };
 
 /* Per-chapter state. The architecture never leaves; chapters only change
@@ -167,6 +191,8 @@ const STATES = {
   jam: { layout: 4, levels: [0.2, 0.06, 0.09, 0.16, 0.3], traverse: false, lens: 1, wall: 0.36 },
   about: { layout: 5, levels: [0.2, 0.06, 0.08, 0.14, 0.28], traverse: false, lens: 1, wall: 0.36 },
   contact: { layout: 6, levels: [0.5, 0.14, 0.18, 0.28, 0.5], traverse: false, lens: 1, wall: 0.7 },
+  /* the 404 page: one screen, close to the hero's weight */
+  lost: { layout: 0, levels: [0.8, 0.32, 0.4, 0.52, 0.72], traverse: false, lens: 1, wall: 0.9 },
 };
 
 /* the twelve edges of a unit cell, as ±1 endpoint pairs */
@@ -196,6 +222,29 @@ const uAgentAmt = { value: 0 };
 /* view depth of the zone's centre and its radius, for depth-based fades */
 const uDepthC = { value: 30 };
 const uDepthR = { value: 4 };
+/* the 404 page's corruption: the scene clock and how far the decay has set in */
+const uClock = { value: 0 };
+const uCorrupt = { value: 0 };
+
+/* The corruption field, in GLSL and in JS. Both must stay identical: the
+   shader decides which cells fail, the JS counts them for the readout. */
+const FIELD_GLSL = /* glsl */ `
+  float CorruptField(vec3 p, float t) {
+    return sin(p.x * 2.1 + t * 0.23) * sin(p.y * 1.7 - t * 0.19 + 1.3) * sin(p.z * 2.6 + t * 0.15 + 2.1)
+      + 0.45 * sin((p.x - p.y) * 3.3 + p.z * 1.1 - t * 0.31);
+  }`;
+
+/**
+ * Evaluates the corruption field at a point in zone space and time t. A
+ * cell whose centre scores above T.corrupt.threshold is missing; cells a
+ * little below it form the loosened frontier of the gap.
+ */
+function CorruptField(x, y, z, t) {
+  return (
+    Math.sin(x * 2.1 + t * 0.23) * Math.sin(y * 1.7 - t * 0.19 + 1.3) * Math.sin(z * 2.6 + t * 0.15 + 2.1) +
+    0.45 * Math.sin((x - y) * 3.3 + z * 1.1 - t * 0.31)
+  );
+}
 
 /**
  * Creates the shader material for one octree level's wires.
@@ -207,12 +256,19 @@ const uDepthR = { value: 4 };
  *    neighbouring cells are darkened (aOcc, a line-space occlusion).
  *  - The core warms a little toward amber; the agent warms its path; the
  *    cursor thins the lattice beneath it.
+ *  - With `corrupt` set (the 404 page), cells inside the corruption field
+ *    collapse and vanish, cells on the gap's frontier are pushed loose and
+ *    some of their edges break, and a few wires flash amber now and then.
+ *    Without it the shader is exactly the home page's.
  */
-function LatticeMaterial() {
+function LatticeMaterial(corrupt = false) {
   return new ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    defines: corrupt ? { CORRUPT: 1 } : {},
     uniforms: {
+      uClock,
+      uCorrupt,
       uProgress: { value: 0 },
       uOpacity: { value: 0 },
       uFront: { value: new Color(T.wire.front) },
@@ -241,6 +297,17 @@ function LatticeMaterial() {
       varying float vFar;
       varying float vFront;
       varying float vOcc;
+      #ifdef CORRUPT
+        attribute float aSeed;
+        attribute float aEnd;
+        uniform float uClock; uniform float uCorrupt;
+        varying float vMiss;
+        varying float vLoose;
+        varying float vFlash;
+        varying float vEnd;
+        varying float vGap;
+        ${FIELD_GLSL}
+      #endif
 
       // how squarely the cell face on this axis turns toward the camera
       float Facing(vec3 axis, float on, vec3 toCam) {
@@ -252,6 +319,27 @@ function LatticeMaterial() {
         float e = 1.0 - pow(1.0 - t, 3.0);
         vec3 pos = aCenter + (position - aCenter) * mix(0.86, 1.0, e);
         vA = e;
+        #ifdef CORRUPT
+          // every vertex of a cell reads the field at the cell's centre, so
+          // a cell fails, loosens or rebuilds as one piece
+          float f = CorruptField(aCenter, uClock);
+          float miss = smoothstep(${T.corrupt.threshold.toFixed(3)}, ${(T.corrupt.threshold + 0.12).toFixed(3)}, f) * uCorrupt;
+          float loose = smoothstep(${(T.corrupt.threshold - T.corrupt.frontier).toFixed(3)}, ${T.corrupt.threshold.toFixed(3)}, f) * uCorrupt * (1.0 - miss);
+          // a failing cell shrinks toward its centre as it fades
+          pos = aCenter + (pos - aCenter) * (1.0 - 0.35 * miss);
+          // frontier cells, and a few strays anywhere, are pushed off the grid
+          vec3 away = length(aCenter) > 0.01 ? normalize(aCenter) : vec3(0.0);
+          float stray = step(0.95, aSeed) * (0.6 + 0.4 * sin(uClock * 0.5 + aSeed * 40.0)) * uCorrupt;
+          pos += away * ${T.corrupt.shift.toFixed(3)} * (loose * (0.5 + aSeed) + stray);
+          // one edge in a few on the frontier is drawn with a gap in it
+          float h = fract(sin(dot(aEdge + aSeed * 7.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          vGap = step(h, loose * ${T.corrupt.broken.toFixed(3)} + 0.05 * uCorrupt) * (0.15 + 0.4 * fract(h * 17.0));
+          vEnd = aEnd;
+          vMiss = miss;
+          vLoose = loose;
+          // a rare, brief amber flash along one cell's wires
+          vFlash = step(0.86, aSeed) * pow(max(0.0, sin(uClock * 0.7 + aSeed * 61.0)), 28.0) * uCorrupt;
+        #endif
         vNear = 1.0 - smoothstep(${(T.agent.tintRadius * 0.3).toFixed(3)}, ${T.agent.tintRadius.toFixed(3)}, distance(aCenter, uAgent));
         vCore = 1.0 - smoothstep(0.15, 1.1, length(aCenter));
         vOcc = aOcc;
@@ -276,7 +364,13 @@ function LatticeMaterial() {
       uniform vec3 uLens; uniform float uLensStrength;
       varying float vA; varying float vNear; varying float vCore; varying float vFar;
       varying float vFront; varying float vOcc;
+      #ifdef CORRUPT
+        varying float vMiss; varying float vLoose; varying float vFlash; varying float vEnd; varying float vGap;
+      #endif
       void main() {
+        #ifdef CORRUPT
+          if (vGap > 0.0 && vEnd > vGap && vEnd < vGap + 0.38) discard;
+        #endif
         float a = vA * uOpacity;
         a *= mix(${T.backFade.toFixed(3)}, 1.0, vFront);
         a *= mix(1.15, ${(1 - T.depthFade).toFixed(3)}, vFar);
@@ -292,6 +386,11 @@ function LatticeMaterial() {
         float near = vNear * uAgentGlow * uAgentAmt;
         col = mix(col, uEmber, clamp(near, 0.0, 1.0));
         a += near * ${T.agent.tintLift} * vA;
+        #ifdef CORRUPT
+          a *= 1.0 - vMiss;
+          col = mix(col, uEmber, vLoose * 0.35 + vFlash);
+          a += vFlash * 0.45 * vA * (1.0 - vMiss);
+        #endif
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
       }
@@ -327,9 +426,11 @@ function CellOcclusion(levels) {
 /**
  * Builds the LineSegments for one octree level: twelve edges per cell,
  * each vertex tagged with its cell centre, which two faces the edge
- * borders, its cell's occlusion and a draw-in delay.
+ * borders, its cell's occlusion and a draw-in delay. With `corrupt` set,
+ * each vertex also carries its cell's random seed and which end of its
+ * edge it is, for the 404 page's corruption.
  */
-function BuildLevelLines(level, occ) {
+function BuildLevelLines(level, occ, corrupt = false) {
   const { cells, half } = level;
   const pos = new Float32Array(cells.length * 24 * 3);
   const cen = new Float32Array(cells.length * 24 * 3);
@@ -364,7 +465,17 @@ function BuildLevelLines(level, occ) {
   g.setAttribute('aEdge', new BufferAttribute(edg, 3));
   g.setAttribute('aDelay', new BufferAttribute(del, 1));
   g.setAttribute('aOcc', new BufferAttribute(ocv, 1));
-  const lines = new LineSegments(g, LatticeMaterial());
+  if (corrupt) {
+    const seed = new Float32Array(cells.length * 24);
+    const end = new Float32Array(cells.length * 24);
+    for (let i = 0; i < cells.length; i++) {
+      seed.fill(Math.random(), i * 24, i * 24 + 24);
+    }
+    for (let v = 1; v < end.length; v += 2) end[v] = 1;
+    g.setAttribute('aSeed', new BufferAttribute(seed, 1));
+    g.setAttribute('aEnd', new BufferAttribute(end, 1));
+  }
+  const lines = new LineSegments(g, LatticeMaterial(corrupt));
   lines.renderOrder = 2;
   return lines;
 }
@@ -544,8 +655,11 @@ function ConcreteMaterial(texture, tint) {
 /**
  * Starts the scene on the given canvas. Falls back to the static poster if
  * WebGL cannot start. Calls onReady once the first build animation ends.
+ * `mode` is 'home' for the home page, or 'lost' for the 404 page, where the
+ * same wall and octree run in a corrupted state (see T.corrupt).
  */
-export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
+export function InitOctree({ canvas, posterEl, onReady, concreteUrl, mode = 'home' }) {
+  const lost = mode === 'lost';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const desktop = window.matchMedia('(min-width: 64rem)');
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -706,13 +820,14 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
    * own strength.
    */
   function BuildVoxels(leafLevel) {
+    const count = lost ? T.corrupt.voxels : T.voxels.count;
     const ranked = leafLevel.cells
       .map((c, i) => ({ i, score: Math.random() * 0.8 + (1 - Math.min(1, Math.hypot(c.x, c.y, c.z) / 1.6)) }))
       .sort((a, b) => b.score - a.score);
     const gap = leafLevel.half * 5;
     const picks = [];
     for (const r of ranked) {
-      if (picks.length >= T.voxels.count) break;
+      if (picks.length >= count) break;
       const c = leafLevel.cells[r.i];
       const close = picks.some((p) => {
         const o = leafLevel.cells[p];
@@ -728,6 +843,28 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       mesh.setMatrixAt(k, tmpM.compose(tmpP.set(cell.x, cell.y, cell.z), IDQ, tmpS.set(h, h, h)));
       mesh.setColorAt(k, col.setScalar(0.55 + Math.random() * 0.6));
     });
+    if (lost) {
+      // on the 404 page about half the voxels come loose and drift off
+      // their cells, outward from the zone's centre, turning slowly
+      const n = picks.length;
+      const base = new Float32Array(n * 3);
+      const dir = new Float32Array(n * 3);
+      const loose = new Float32Array(n);
+      const ph = new Float32Array(n);
+      picks.forEach((i, k) => {
+        const cell = leafLevel.cells[i];
+        base.set([cell.x, cell.y, cell.z], k * 3);
+        const v = new Vector3(cell.x, cell.y, cell.z + 0.6).normalize();
+        v.x += (Math.random() - 0.5) * 0.6;
+        v.y += (Math.random() - 0.5) * 0.6;
+        v.normalize();
+        dir.set([v.x, v.y, v.z], k * 3);
+        loose[k] = Math.random() < 0.55 ? 0.5 + Math.random() * 0.5 : 0;
+        ph[k] = Math.random() * Math.PI * 2;
+      });
+      mesh.userData = { base, dir, loose, ph, h };
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    }
     mesh.renderOrder = 1;
     mesh.visible = false;
     return mesh;
@@ -744,7 +881,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
     }, 0);
     const leaf = oct.levels[oct.levels.length - 1];
     const lines = oct.levels.map((lv, i) => {
-      const l = BuildLevelLines(lv, occ[i]);
+      const l = BuildLevelLines(lv, occ[i], lost);
       l.visible = false;
       zoneGroup.add(l);
       return l;
@@ -757,6 +894,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       voxels,
       depths,
       totalNodes: oct.totalNodes,
+      levels: oct.levels,
       leaf,
       neighbours: buildLeafGraph(leaf).neighbours,
       cum,
@@ -1051,7 +1189,9 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
      volumes that just extended, so the swarm migrates to the new
      geometry. Positions are worked out on the CPU (a few hundred points
      at most) and drawn as points plus fading line trails. */
-  const SW_N = isDesktop ? T.swarm.count : T.swarm.countMobile;
+  const SW_N = lost
+    ? (isDesktop ? T.corrupt.swarm : T.corrupt.swarmMobile)
+    : (isDesktop ? T.swarm.count : T.swarm.countMobile);
   const SW_K = T.swarm.trail;
   const swarm = [];
   for (let i = 0; i < SW_N; i++) {
@@ -1296,6 +1436,255 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
   }
   SwarmSeed();
 
+  /* ══ the 404 page: decay, loose voxels, fragments, nodes, dust ══ */
+  const C = T.corrupt;
+  let corruptT = reduced ? 1 : 0;
+  let integrityT = 0;
+  const tmpQ = new Quaternion();
+  const tmpE = new Euler();
+  const integrityEls = [...document.querySelectorAll('[data-oct-integrity]')];
+  const lostSys = lost ? BuildLost() : null;
+  if (lostSys) PickNodes();
+
+  /**
+   * Builds the 404 page's extra pieces: small concrete fragments broken
+   * off the zone that drift around it (a few with copper edges), pulsing
+   * amber nodes on the lattice, and a sparse dust of warm particles.
+   */
+  function BuildLost() {
+    // fragments, in wall space, sharing the wall's concrete material
+    const fragN = isDesktop ? C.fragments : C.fragmentsMobile;
+    const fragGeo = boxGeo.clone();
+    const fragAttr = new Float32Array(fragN * 2);
+    const frags = new InstancedMesh(fragGeo, wallMat, fragN);
+    const pieces = [];
+    for (let i = 0; i < fragN; i++) {
+      // spread around the outside of the zone, a little toward the camera
+      const ang = (i / fragN) * Math.PI * 2 + Math.random() * 0.5;
+      const rad = ZONE_HALF * (1.15 + Math.random() * 0.4);
+      const s = 0.16 + Math.random() * 0.3;
+      pieces.push({
+        x: ZONE_CENTER[0] + Math.cos(ang) * rad,
+        y: ZONE_CENTER[1] + Math.sin(ang) * rad * 0.8,
+        z: ZONE_CENTER[2] + (Math.random() - 0.5) * ZONE_HALF * 0.9,
+        sx: s * (0.7 + Math.random() * 0.8),
+        sy: s * (0.6 + Math.random() * 0.6),
+        sz: s * (0.7 + Math.random() * 0.9),
+        rx: Math.random() * 6.28,
+        ry: Math.random() * 6.28,
+        spin: (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.08),
+        bob: 0.08 + Math.random() * 0.14,
+        ph: Math.random() * 6.28,
+      });
+      const metal = Math.random() < 0.3;
+      fragAttr[i * 2] = metal ? 1 : 0;
+      fragAttr[i * 2 + 1] = 0.5; // between the zone's light and the quieter scenery
+      frags.setColorAt(i, toneColor.setScalar(metal ? T.concrete.metal : 0.55 + Math.random() * 0.2));
+    }
+    fragGeo.setAttribute('aMat', new InstancedBufferAttribute(fragAttr, 2));
+    frags.instanceMatrix.setUsage(DynamicDrawUsage);
+    frags.frustumCulled = false;
+    frags.castShadow = shadows;
+    frags.receiveShadow = shadows;
+    wallGroup.add(frags);
+
+    const edgeGeo = new EdgesGeometry(boxGeo);
+    const edges = [];
+    for (let i = 0; i < Math.min(C.edged, fragN); i++) {
+      const l = new LineSegments(edgeGeo, new LineBasicMaterial({ color: C_COPPER, transparent: true, opacity: 0 }));
+      l.matrixAutoUpdate = false;
+      l.renderOrder = 2;
+      wallGroup.add(l);
+      edges.push(l);
+    }
+
+    // pulsing nodes on the lattice's leaf cells, in zone space
+    const nodeGeo = new BufferGeometry();
+    nodeGeo.setAttribute('position', new BufferAttribute(new Float32Array(C.nodes * 3), 3));
+    const phase = new Float32Array(C.nodes);
+    for (let i = 0; i < C.nodes; i++) phase[i] = Math.random() * Math.PI * 2;
+    nodeGeo.setAttribute('aPhase', new BufferAttribute(phase, 1));
+    const nodeMat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uClock, uColor: { value: C_EMBER.clone() }, uOpacity: { value: 0 }, uPx: { value: 1 } },
+      vertexShader: /* glsl */ `
+        attribute float aPhase; uniform float uClock; uniform float uPx; varying float vP;
+        void main() {
+          vP = 0.5 + 0.5 * sin(uClock * 1.4 + aPhase);
+          gl_PointSize = uPx * (0.75 + 0.5 * vP);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        precision mediump float;
+        uniform vec3 uColor; uniform float uOpacity; varying float vP;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float core = 1.0 - smoothstep(0.07, 0.16, d);
+          float halo = (1.0 - smoothstep(0.16, 0.5, d)) * 0.3 * vP;
+          float a = (core * (0.55 + 0.45 * vP) + halo) * uOpacity;
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(uColor * a, a);
+        }`,
+    });
+    const nodes = new Points(nodeGeo, nodeMat);
+    nodes.frustumCulled = false;
+    nodes.renderOrder = 6;
+    zoneGroup.add(nodes);
+
+    // dust: a sparse field of warm motes rising slowly through the air in
+    // front of the wall; the motion runs entirely in the shader
+    const dustN = isDesktop ? C.dust : C.dustMobile;
+    const dPos = new Float32Array(dustN * 3);
+    const dSeed = new Float32Array(dustN);
+    for (let i = 0; i < dustN; i++) {
+      dPos[i * 3] = ZONE_CENTER[0] - 4 + (Math.random() - 0.5) * 26;
+      dPos[i * 3 + 1] = Math.random() * 16;
+      dPos[i * 3 + 2] = 0.6 + Math.random() * 10;
+      dSeed[i] = Math.random();
+    }
+    const dustGeo = new BufferGeometry();
+    dustGeo.setAttribute('position', new BufferAttribute(dPos, 3));
+    dustGeo.setAttribute('aSeed', new BufferAttribute(dSeed, 1));
+    const dustMat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: {
+        uClock,
+        uColor: { value: new Color('#e9b088') },
+        uOpacity: { value: 0 },
+        uPx: { value: 1 },
+        uFloor: { value: ZONE_CENTER[1] - 8 },
+      },
+      vertexShader: /* glsl */ `
+        attribute float aSeed;
+        uniform float uClock; uniform float uPx; uniform float uFloor;
+        varying float vA;
+        void main() {
+          vec3 p = position;
+          // rise at the mote's own pace and wrap over a 16-cell band
+          float y = mod(p.y + uClock * (0.06 + 0.12 * aSeed), 16.0);
+          p.y = uFloor + y;
+          p.x += sin(uClock * 0.17 + aSeed * 31.0) * 0.35;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = uPx * (0.5 + aSeed) * (30.0 / -mv.z);
+          // fade in and out at the ends of the band, and twinkle a little
+          vA = smoothstep(0.0, 2.0, y) * (1.0 - smoothstep(14.0, 16.0, y));
+          vA *= 0.45 + 0.55 * (0.5 + 0.5 * sin(uClock * 0.8 + aSeed * 53.0));
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        precision mediump float;
+        uniform vec3 uColor; uniform float uOpacity; varying float vA;
+        void main() {
+          float m = 1.0 - smoothstep(0.15, 0.5, length(gl_PointCoord - 0.5));
+          float a = m * vA * uOpacity;
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(uColor * a, a);
+        }`,
+    });
+    const dust = new Points(dustGeo, dustMat);
+    dust.frustumCulled = false;
+    dust.renderOrder = 7;
+    wallGroup.add(dust);
+
+    return { frags, pieces, edges, nodes, nodeMat, dustMat };
+  }
+
+  /**
+   * Places the pulsing nodes on leaf cells of the current lattice, spread
+   * apart so they never cluster. Called at start and on each
+   * reconfiguration.
+   */
+  function PickNodes() {
+    const cells = layout.leaf.cells;
+    const at = lostSys.nodes.geometry.getAttribute('position');
+    const chosen = [];
+    for (let tries = 0; chosen.length < C.nodes && tries < 400; tries++) {
+      const c = cells[(Math.random() * cells.length) | 0];
+      if (chosen.some((o) => Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z) < 0.6)) continue;
+      chosen.push(c);
+    }
+    for (let i = 0; i < C.nodes; i++) {
+      const c = chosen[i % Math.max(1, chosen.length)];
+      at.setXYZ(i, c.x, c.y, c.z);
+    }
+    at.needsUpdate = true;
+  }
+
+  /**
+   * Counts how much of the current octree the corruption has taken and
+   * reports it: the readout line, the resolved node count and the
+   * integrity percentage.
+   */
+  function SayIntegrity() {
+    const th = C.threshold + 0.06;
+    let total = 0;
+    let gone = 0;
+    for (const lv of layout.levels) {
+      for (const c of lv.cells) {
+        total++;
+        if (CorruptField(c.x, c.y, c.z, uClock.value) > th) gone++;
+      }
+    }
+    // the decay sets in gradually, and so does the count
+    const resolved = total - Math.round(gone * uCorrupt.value);
+    const pct = Math.round((resolved / total) * 100);
+    Say(`INTEGRITY ${pct}% · ${resolved} / ${total} NODES RESOLVED`);
+    SayMeta(resolved);
+    const p = `${String(pct).padStart(2, '0')}%`;
+    for (const el of integrityEls) if (el.textContent !== p) el.textContent = p;
+  }
+
+  /**
+   * Advances the 404 page's corruption by dt: the decay sets in once the
+   * lattice has built, loose voxels and fragments drift, the copper edges
+   * and nodes breathe, and the readout is refreshed a few times a second.
+   */
+  function StepLost(dt, built) {
+    if (built) corruptT = Math.min(1, corruptT + dt / C.ramp);
+    uCorrupt.value = EASE_IN_OUT(corruptT);
+    uClock.value = clock;
+
+    const { frags, pieces, edges, nodeMat, dustMat } = lostSys;
+    const grow = Math.max(0.001, rise);
+    pieces.forEach((p, i) => {
+      tmpP.set(p.x, p.y + Math.sin(clock * 0.4 + p.ph) * p.bob, p.z + Math.sin(clock * 0.27 + p.ph) * p.bob);
+      tmpQ.setFromEuler(tmpE.set(p.rx + clock * p.spin, p.ry + clock * p.spin * 0.7, 0));
+      tmpS.set(p.sx, p.sy, p.sz).multiplyScalar(grow);
+      frags.setMatrixAt(i, tmpM.compose(tmpP, tmpQ, tmpS));
+      if (edges[i]) {
+        edges[i].matrix.compose(tmpP, tmpQ, tmpS.multiplyScalar(1.015));
+        edges[i].material.opacity = (0.32 + 0.22 * Math.sin(clock * 0.9 + p.ph)) * rise * cur.wall;
+      }
+    });
+    frags.instanceMatrix.needsUpdate = true;
+
+    nodeMat.uniforms.uOpacity.value = (0.35 + 0.65 * uCorrupt.value) * rise * cur.wall;
+    dustMat.uniforms.uOpacity.value = 0.55 * rise;
+
+    // loose voxels float off their cells and turn
+    const V = layout.voxels;
+    const u = V.userData;
+    for (let k = 0; k < u.loose.length; k++) {
+      const off = u.loose[k] * C.voxelDrift * uCorrupt.value * (0.65 + 0.35 * Math.sin(clock * 0.35 + u.ph[k]));
+      tmpP.set(u.base[k * 3] + u.dir[k * 3] * off, u.base[k * 3 + 1] + u.dir[k * 3 + 1] * off, u.base[k * 3 + 2] + u.dir[k * 3 + 2] * off);
+      const turn = u.loose[k] * uCorrupt.value;
+      tmpQ.setFromEuler(tmpE.set(turn * (0.4 + 0.2 * Math.sin(clock * 0.2 + u.ph[k])), turn * clock * 0.12, 0));
+      V.setMatrixAt(k, tmpM.compose(tmpP, tmpQ, tmpS.setScalar(u.h)));
+    }
+    V.instanceMatrix.needsUpdate = true;
+
+    // a still frame (dt 0) always refreshes; the live loop a few times a second
+    integrityT -= dt;
+    if (dt === 0 || (built && integrityT <= 0)) {
+      integrityT = 0.4;
+      SayIntegrity();
+    }
+  }
+
   let morphT = 1;
   let holdT = 0;
 
@@ -1325,6 +1714,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
     smooth = null;
     cursorCell = (Math.random() * leaf.cells.length) | 0;
     SwarmRemap(oldDepths, layout.depths);
+    if (lostSys) PickNodes();
   }
 
   /* ══ selective bloom: half-res, two-pass blur, additive ═════ */
@@ -1402,7 +1792,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
   let clock = 0;
 
   /* ── chapter observer: each chapter has its own zone layout ── */
-  let target = STATES.hero;
+  let target = lost ? STATES.lost : STATES.hero;
   const chapters = document.querySelectorAll('[data-oct-state]');
   const io = new IntersectionObserver(
     (es) => {
@@ -1492,6 +1882,10 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
     rtB.setSize(bw, bh);
     wallMat.userData.uniforms.uRes.value.set(w * dpr, h * dpr);
     swHeadMat.uniforms.uPx.value = T.swarm.size * dpr;
+    if (lostSys) {
+      lostSys.nodeMat.uniforms.uPx.value = 14 * dpr;
+      lostSys.dustMat.uniforms.uPx.value = 3 * dpr;
+    }
     ReadZone();
     if (reduced) RenderStatic();
   }
@@ -1572,7 +1966,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
     /* idle: the wall keeps reconfiguring itself while you read */
     if (done && morphT >= 1 && blockT >= 1 && !intro) {
       holdT += dt;
-      if (holdT > T.cycle.hold) GoLayout((LI + 1) % layouts.length);
+      if (holdT > (lost ? C.hold : T.cycle.hold)) GoLayout((LI + 1) % layouts.length);
     }
 
     /* the entrance: lens narrows, the wall rises out of flat */
@@ -1623,7 +2017,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       for (const l of L.lines) l.visible = show;
       // the filled voxels arrive last, once their cells have drawn
       const fill = L.alpha * smooth01(L.prog, 0.7, 1);
-      L.voxels.material.uniforms.uOpacity.value = T.voxels.opacity * fill * cur.wall;
+      L.voxels.material.uniforms.uOpacity.value = (lost ? C.voxelOpacity : T.voxels.opacity) * fill * cur.wall;
       L.voxels.visible = fill > 0.01;
     }
 
@@ -1666,7 +2060,7 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       agentA += (1 - agentA) * k;
     } else {
       agentA += (0 - agentA) * k;
-      if (done) {
+      if (done && !lostSys) {
         Say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${layout.totalNodes} NODES`);
         SayMeta(layout.totalNodes);
       }
@@ -1687,6 +2081,8 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       goal.scale.setScalar(1.18 + 0.1 * Math.sin(nowMs * 0.004));
       goalEdge.material.opacity = 0.62 + 0.18 * Math.sin(nowMs * 0.004);
     }
+
+    if (lostSys) StepLost(dt, done);
 
     Render();
 
@@ -1763,11 +2159,17 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
     glow.material.opacity = T.glow.opacity * target.wall;
     swHeads.visible = swTrails.visible = false;
     for (const L of layouts) L.voxels.visible = L === layout;
-    layout.voxels.material.uniforms.uOpacity.value = T.voxels.opacity * target.wall;
+    layout.voxels.material.uniforms.uOpacity.value = (lost ? C.voxelOpacity : T.voxels.opacity) * target.wall;
     Say(`LEVEL 0${MAX_LEVEL} / 0${MAX_LEVEL} · ${layout.totalNodes} NODES`);
     SayMeta(layout.totalNodes);
     ReadZone();
     PoseWall();
+    // the 404 page holds one still frame of its corruption
+    if (lostSys) {
+      cur.wall = target.wall;
+      PickNodes();
+      StepLost(0, true);
+    }
     Render();
   }
 
@@ -1777,6 +2179,8 @@ export function InitOctree({ canvas, posterEl, onReady, concreteUrl }) {
       go: (n) => GoLayout(n),
       get LI() { return LI; },
       get morphT() { return morphT; },
+      // the 404 page: jump the decay to a given amount (0 to 1)
+      corrupt: (v) => { corruptT = v; },
     };
   }
 
