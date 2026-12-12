@@ -1,0 +1,334 @@
+---
+/**
+ * /mimictyper/pro/ — MimicTyper Pro: the four add-on features, a Free vs
+ * Pro comparison, monthly and yearly prices (both go to the one Polar
+ * checkout, where the buyer picks), activation steps and an FAQ.
+ *
+ * ─── PRO_STATUS ─────────────────────────────────────────────────────────
+ * The 'early-access' | 'available' switch lives in src/lib/mimictyper.ts,
+ * next to the `shipped` flag on each Pro feature, so this page, the
+ * product page and the menu always agree.
+ * ────────────────────────────────────────────────────────────────────────
+ */
+import Base from '../../layouts/Base.astro';
+import MtButton from '../../components/mimictyper/MtButton.astro';
+import MtSteps from '../../components/mimictyper/MtSteps.astro';
+import MtFoot from '../../components/mimictyper/MtFoot.astro';
+import { SITE } from '../../lib/site';
+import {
+  PRO_STATUS,
+  MIMICTYPER,
+  RELEASE,
+  FREE_FEATURES,
+  PRO_FEATURES,
+  MT_PATHS,
+  MT_OG_IMAGE,
+} from '../../lib/mimictyper';
+import '../../styles/mimictyper.css';
+
+const isEarlyAccess = PRO_STATUS === 'early-access';
+const title = `MimicTyper Pro | ${SITE.name}`;
+const description = `MimicTyper Pro adds unlimited My style, real headings and lists, a typing coach, phone capture over Wi-Fi and a recording mode to the free app. ${MIMICTYPER.priceMonthly} a month or ${MIMICTYPER.priceYearly} a year.`;
+
+/* the comparison: every free feature is in both columns; Pro only adds */
+const comparison = [
+  ...FREE_FEATURES.map((f) => ({ t: f.t, pro: false })),
+  ...PRO_FEATURES.map((f) => ({ t: f.t, pro: true })),
+];
+
+const faqs = [
+  {
+    q: 'How many PCs can I use it on?',
+    a: `Up to ${MIMICTYPER.maxPcs}. To free a PC, use Deactivate in the app or Polar’s customer portal, then activate on the new one.`,
+  },
+  {
+    q: 'How do I cancel?',
+    a: 'From the link in your receipt email, or in the Polar customer portal. Pro stays active until the end of the period you paid for, then the key stops working and MimicTyper carries on as the free edition.',
+  },
+  {
+    q: 'Can I get a refund?',
+    a: MIMICTYPER.refundPolicy,
+  },
+  {
+    q: 'Is my typing data uploaded?',
+    a: 'No. Your typing data stays on your PC. Only the licence key check talks to Polar.',
+  },
+  {
+    q: 'Does it need the internet?',
+    a: `Only to activate and for a weekly licence check. If you’re offline, Pro keeps working for ${MIMICTYPER.offlineDays} days.`,
+  },
+  {
+    q: 'Which currencies?',
+    a: 'Prices are in US dollars. Polar shows any local tax at checkout.',
+  },
+];
+
+/**
+ * The small tag on a Pro feature card: "Coming soon" until the feature is
+ * marked shipped, otherwise nothing.
+ */
+function FeatureTag(shipped: boolean): string | null {
+  return shipped ? null : 'Coming soon';
+}
+---
+
+<Base title={title} description={description} image={MT_OG_IMAGE}>
+  <main id="main" class="frame mtp">
+    {
+      isEarlyAccess && (
+        <aside class="early" aria-label="Early access">
+          <span class="label label--signal">Early access</span>
+          <p>Pro features are rolling out. Early subscribers get each feature as it ships.</p>
+        </aside>
+      )
+    }
+
+    <!-- ── head ───────────────────────────────────────── -->
+    <header>
+      <div class="mtp__kicker">
+        <p class="label label--signal">
+          <a href={MT_PATHS.product}>MimicTyper</a> &middot; Pro &middot; Add-on subscription
+        </p>
+        <p class="label"><span class="hatch">////////</span></p>
+      </div>
+      <div class="head">
+        <div class="mtp__brand" data-reveal>
+          <img class="mtp__icon" src={MT_PATHS.icon} width="256" height="256" alt="" />
+          <h1 class="mtp__title">MimicTyper Pro</h1>
+        </div>
+        <p class="mtp__lede" data-reveal style="--i:1">
+          Everything in the free edition stays free. Pro is an optional subscription that unlocks five extras in the
+          same app. There’s no separate download: a licence key switches them on.
+        </p>
+        <div class="mtp__cta" data-reveal style="--i:2">
+          <MtButton href="#pricing" primary>See prices</MtButton>
+          <a class="link" href={MT_PATHS.product}>&larr; The free app</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── 01 features ────────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="feat-t">
+      <p class="mtp-ch__n label"><span class="label--signal">01</span> What Pro adds</p>
+      <h2 id="feat-t" class="mtp-ch__t">Five extras, same&nbsp;app</h2>
+      <ul class="mtp-cards">
+        {PRO_FEATURES.map((f, i) => {
+          const tag = FeatureTag(f.shipped);
+          return (
+            <li class="mtp-card" data-reveal style={`--i:${i % 2}`}>
+              {tag && <span class="label mtp-card__tag">{tag}</span>}
+              <h3>{f.t}</h3>
+              <p>{f.d}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+
+    <!-- ── 02 compare ─────────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="cmp-t">
+      <p class="mtp-ch__n label"><span class="label--signal">02</span> Free vs Pro</p>
+      <h2 id="cmp-t" class="mtp-ch__t">Free stays free</h2>
+      <div class="cmp-wrap">
+        <table class="cmp">
+          <caption class="sr-only">Features in MimicTyper Free and MimicTyper Pro</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="sr-only">Feature</span></th>
+              <th scope="col" class="label">Free</th>
+              <th scope="col" class="label label--signal">Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.map((row) => (
+              <tr class:list={{ 'cmp__pro': row.pro }}>
+                <th scope="row">{row.t}</th>
+                <td>{row.pro ? <span class="no">&mdash;<span class="sr-only">Not included</span></span> : <span class="yes" aria-label="Included">&#10003;</span>}</td>
+                <td><span class="yes" aria-label="Included">&#10003;</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── 03 pricing ─────────────────────────────────── -->
+    <section id="pricing" class="mtp-ch" aria-labelledby="price-t">
+      <p class="mtp-ch__n label"><span class="label--signal">03</span> Pricing</p>
+      <h2 id="price-t" class="mtp-ch__t">Monthly or&nbsp;yearly</h2>
+      <div class="prices">
+        <article class="price" aria-labelledby="pm-t">
+          <h3 id="pm-t" class="label">Monthly</h3>
+          <p class="price__v">{MIMICTYPER.priceMonthly}<small>/ month</small></p>
+          <p class="price__n">Cancel any time.</p>
+          <MtButton href={MIMICTYPER.checkout} external>Get MimicTyper Pro &#8599;</MtButton>
+        </article>
+        <article class="price price--best" aria-labelledby="py-t">
+          <h3 id="py-t" class="label label--signal">Yearly &middot; Best value</h3>
+          <p class="price__v">{MIMICTYPER.priceYearly}<small>/ year</small></p>
+          <p class="price__n">That’s {MIMICTYPER.yearlySaving} on monthly.</p>
+          <MtButton href={MIMICTYPER.checkout} primary external>Get MimicTyper Pro &#8599;</MtButton>
+        </article>
+      </div>
+      <p class="fine">
+        You pick monthly or yearly at checkout. Payments, tax and receipts are handled by Polar, the merchant of record.
+        One licence key works on up to {MIMICTYPER.maxPcs} PCs, is checked weekly and works offline for
+        {MIMICTYPER.offlineDays} days.
+      </p>
+    </section>
+
+    <!-- ── 04 how it works ────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="how-t">
+      <p class="mtp-ch__n label"><span class="label--signal">04</span> How it works</p>
+      <h2 id="how-t" class="mtp-ch__t">Buy, install,&nbsp;activate</h2>
+      <MtSteps />
+      <div class="mtp__cta">
+        <MtButton href={RELEASE.installer.href} download>Download for Windows &darr;</MtButton>
+        <a class="link" href={MT_PATHS.download}>Other downloads &rarr;</a>
+      </div>
+    </section>
+
+    <!-- ── 05 faq ─────────────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="faq-t">
+      <p class="mtp-ch__n label"><span class="label--signal">05</span> FAQ</p>
+      <h2 id="faq-t" class="mtp-ch__t">Questions</h2>
+      <div class="mtp-faq">
+        {faqs.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="mtp-ch__lede">
+        Questions? Email <a class="mtp-mail" href={`mailto:${MIMICTYPER.supportEmail}`}>{MIMICTYPER.supportEmail}</a>
+      </p>
+    </section>
+
+    <MtFoot />
+  </main>
+</Base>
+
+<style>
+  .early {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    margin-bottom: 2rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--signal-line);
+    background: var(--signal-dim);
+  }
+  .early p {
+    max-width: none;
+    font-size: 0.95rem;
+    color: var(--text);
+  }
+  .mtp__kicker a:hover,
+  .mtp__kicker a:focus-visible {
+    color: var(--text);
+  }
+  .head {
+    margin-top: clamp(2rem, 6vh, 4rem);
+  }
+
+  /* ── comparison table ── */
+  .cmp-wrap {
+    margin-top: clamp(2rem, 5vh, 3rem);
+    overflow-x: auto;
+  }
+  .cmp {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .cmp th,
+  .cmp td {
+    padding: 0.8rem 0.5rem;
+    border-top: 1px solid var(--rule-soft);
+    text-align: center;
+  }
+  .cmp thead th {
+    border-top: 0;
+    padding-bottom: 0.6rem;
+    width: 6.5rem;
+  }
+  .cmp thead th:first-child {
+    width: auto;
+  }
+  .cmp tbody th {
+    text-align: left;
+    padding-left: 0;
+    font-weight: 400;
+    color: var(--text);
+  }
+  .cmp tbody tr:last-child > * {
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .cmp__pro th {
+    color: var(--signal);
+  }
+  .cmp tbody tr.cmp__pro:first-of-type > *,
+  .cmp tbody tr:not(.cmp__pro) + tr.cmp__pro > * {
+    border-top-color: var(--signal-line);
+  }
+  .yes {
+    color: var(--signal);
+    font-size: 1.05rem;
+  }
+  .no {
+    color: var(--text-3);
+  }
+
+  /* ── prices ── */
+  .prices {
+    margin-top: clamp(2rem, 5vh, 3rem);
+    display: grid;
+    gap: 1.25rem;
+  }
+  .price {
+    display: grid;
+    justify-items: start;
+    gap: 0.6rem;
+    padding: clamp(1.4rem, 3vw, 2.2rem);
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+  .price--best {
+    border-color: var(--signal-line);
+    background:
+      radial-gradient(120% 80% at 100% 0%, var(--signal-dim), transparent 60%),
+      var(--panel);
+  }
+  .price__v {
+    font-family: var(--name);
+    font-weight: 800;
+    font-size: clamp(2.6rem, 5vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .price__v small {
+    margin-left: 0.35em;
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    color: var(--text-3);
+  }
+  .price__n {
+    margin-bottom: 1rem;
+    font-weight: 300;
+    color: var(--text-2);
+  }
+  .fine {
+    margin-top: 1.2rem;
+    font-size: 0.9rem;
+    color: var(--text-3);
+  }
+  @media (min-width: 48rem) {
+    .prices {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

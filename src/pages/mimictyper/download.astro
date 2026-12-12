@@ -1,0 +1,158 @@
+---
+/**
+ * /mimictyper/download/ — the release page the installer's "updates" link
+ * opens: the installer and portable zip served from public/downloads/,
+ * the version, file sizes, SHA-256 hashes, requirements and the
+ * SmartScreen note. Version, sizes and hashes come from RELEASE in
+ * src/lib/mimictyper.ts; update them there with each new release.
+ */
+import Base from '../../layouts/Base.astro';
+import MtButton from '../../components/mimictyper/MtButton.astro';
+import MtFoot from '../../components/mimictyper/MtFoot.astro';
+import { SITE } from '../../lib/site';
+import { RELEASE, MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
+import '../../styles/mimictyper.css';
+
+const title = `Download MimicTyper ${RELEASE.version} for Windows | ${SITE.name}`;
+const description = `Download MimicTyper ${RELEASE.version} for Windows 10 and 11: the installer or a portable zip, with SHA-256 checksums.`;
+
+const files = [
+  { label: 'Installer', ...RELEASE.installer },
+  { label: 'Portable zip', ...RELEASE.portable },
+];
+
+const requirements = [
+  { k: 'System', v: 'Windows 10 or 11, 64-bit' },
+  { k: 'Graphics', v: 'A graphics driver with Vulkan support: any current NVIDIA, AMD or Intel driver' },
+  { k: 'Pro', v: 'Already inside. A licence key unlocks it; there is no separate Pro download.' },
+];
+---
+
+<Base title={title} description={description} image={MT_OG_IMAGE}>
+  <main id="main" class="frame mtp">
+    <header>
+      <div class="mtp__kicker">
+        <p class="label label--signal">
+          <a href={MT_PATHS.product}>MimicTyper</a> &middot; Download &middot; v{RELEASE.version}
+        </p>
+        <p class="label"><span class="hatch">////////</span></p>
+      </div>
+      <div class="head">
+        <div class="mtp__brand" data-reveal>
+          <img class="mtp__icon" src={MT_PATHS.icon} width="256" height="256" alt="" />
+          <h1 class="mtp__title">Download MimicTyper</h1>
+        </div>
+        <p class="mtp__lede" data-reveal style="--i:1">
+          Version {RELEASE.version} for Windows 10 and 11, 64-bit. Free to use; Pro unlocks with a licence key in the
+          same app.
+        </p>
+        <div class="mtp__cta" data-reveal style="--i:2">
+          <MtButton href={RELEASE.installer.href} primary large download>
+            Download installer &darr; <span class="sz">{RELEASE.installer.size}</span>
+          </MtButton>
+          <a class="link" href={RELEASE.portable.href} download>Portable zip &darr; {RELEASE.portable.size}</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── 01 smartscreen + requirements ──────────────── -->
+    <section class="mtp-ch" aria-labelledby="req-t">
+      <p class="mtp-ch__n label"><span class="label--signal">01</span> Before you install</p>
+      <h2 id="req-t" class="mtp-ch__t">Requirements</h2>
+      <dl class="mtp-rows">
+        {requirements.map((r) => (
+          <div>
+            <dt class="label">{r.k}</dt>
+            <dd>{r.v}</dd>
+          </div>
+        ))}
+      </dl>
+      {
+        !RELEASE.signed && (
+          <aside class="mtp-note" aria-labelledby="ss-t">
+            <h3 id="ss-t">Windows says “Windows protected your PC”?</h3>
+            <p>
+              Click <b>More info</b>, then <b>Run anyway</b>. MimicTyper isn’t code-signed yet, and new downloads take
+              time to build a reputation with Microsoft SmartScreen.
+            </p>
+          </aside>
+        )
+      }
+    </section>
+
+    <!-- ── 02 checksums ───────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="sum-t">
+      <p class="mtp-ch__n label"><span class="label--signal">02</span> Verify</p>
+      <h2 id="sum-t" class="mtp-ch__t">SHA-256 checksums</h2>
+      <p class="mtp-ch__lede">
+        To check a download, run <code>Get-FileHash .\{RELEASE.installer.name}</code> in PowerShell and compare the
+        result with the hash below.
+      </p>
+      <ul class="sums">
+        {files.map((f) => (
+          <li>
+            <p class="sums__file">
+              <span class="label">{f.label}</span>
+              <a class="link" href={f.href} download>{f.name} &darr;</a>
+              <span class="label">{f.size}</span>
+            </p>
+            <code class="sums__hash">{f.sha256}</code>
+          </li>
+        ))}
+      </ul>
+      <p class="mtp-ch__lede">
+        Both hashes are also in <a class="link" href={RELEASE.sums.href} download>{RELEASE.sums.name}</a>.
+      </p>
+    </section>
+
+    <MtFoot />
+  </main>
+</Base>
+
+<style>
+  .head {
+    margin-top: clamp(2rem, 6vh, 4rem);
+  }
+  .mtp__kicker a:hover,
+  .mtp__kicker a:focus-visible {
+    color: var(--text);
+  }
+  .sz {
+    margin-left: 0.6em;
+    color: var(--text-3);
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--text);
+  }
+  .sums {
+    margin-top: clamp(2rem, 5vh, 3rem) !important;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .sums li {
+    padding: 1rem 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .sums__file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.25rem;
+    max-width: none;
+  }
+  .sums__file .link {
+    text-transform: none;
+    letter-spacing: 0.04em;
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+  .sums__hash {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+</style>

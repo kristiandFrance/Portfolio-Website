@@ -1,0 +1,40 @@
+---
+/**
+ * The site's ruled button (two rules, six growing ticks, copper wash) as
+ * a link. Used for every download and checkout call to action on the
+ * MimicTyper pages.
+ */
+interface Props {
+  href: string;
+  /** copper rules and bright text, for the one main action on a block */
+  primary?: boolean;
+  /** opens another site; adds rel="noopener" */
+  external?: boolean;
+  /** larger padding and type, for the hero download */
+  large?: boolean;
+  /** a file to save rather than a page to open (sets the download attribute) */
+  download?: boolean;
+}
+
+const { href, primary = false, external = false, large = false, download = false } = Astro.props;
+---
+
+<a
+  class:list={['btn', { 'btn--primary': primary, 'mt-btn--lg': large }]}
+  href={href}
+  rel={external ? 'noopener' : undefined}
+  download={download ? '' : undefined}
+>
+  <span class="btn__lines" aria-hidden="true"></span>
+  <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
+  <i class="btn__tick"></i><i class="btn__tick"></i><i class="btn__tick"></i>
+  <span class="btn__txt"><slot /></span>
+</a>
+
+<style>
+  .mt-btn--lg {
+    padding: 1.15rem 1.8rem;
+    min-height: 56px;
+    font-size: 0.8rem;
+  }
+</style>

@@ -1,0 +1,2 @@
+8af9982e6d61ac5ff4247764e880092f9351c7d279f5bd2ec795a900e145a7b5  MimicTyper-Portable.zip
+b6450e18b52564c15678efa1ce80146ecfba57f36b09dc01def8999860d686a2  MimicTyper-Setup.exe

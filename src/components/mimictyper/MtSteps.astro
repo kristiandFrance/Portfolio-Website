@@ -1,0 +1,72 @@
+---
+/**
+ * The three activation steps (buy, install, activate) on one copper rule,
+ * shared by /mimictyper/pro/ and /mimictyper/success/.
+ */
+import { ACTIVATION_STEPS } from '../../lib/mimictyper';
+---
+
+<ol class="mt-steps">
+  {
+    ACTIVATION_STEPS.map((s, i) => (
+      <li>
+        <span class="mt-steps__n">{String(i + 1).padStart(2, '0')}</span>
+        <h3 class="mt-steps__t">{s.t}</h3>
+        <p>{s.d}</p>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .mt-steps {
+    list-style: none;
+    margin: clamp(2rem, 5vh, 3rem) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 2rem;
+  }
+  .mt-steps li {
+    position: relative;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--rule);
+  }
+  .mt-steps li::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--signal);
+  }
+  .mt-steps__n {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    color: var(--text-3);
+  }
+  .mt-steps__t {
+    font-family: var(--name);
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: -0.01em;
+    font-size: clamp(1.5rem, 2.2vw, 2rem);
+    margin-top: 0.3rem;
+  }
+  .mt-steps p {
+    margin-top: 0.5rem;
+    font-weight: 300;
+    line-height: 1.65;
+    color: var(--text-2);
+  }
+  @media (min-width: 48rem) {
+    .mt-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+    }
+    .mt-steps li {
+      padding-right: 1.5rem;
+    }
+  }
+</style>

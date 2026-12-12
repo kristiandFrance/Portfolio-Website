@@ -1,0 +1,116 @@
+---
+/**
+ * /mimictyper/success/ — where Polar sends a buyer after checkout, as
+ * /mimictyper/success?checkout_id={CHECKOUT_ID}. Thanks them, says where
+ * the licence key is, repeats the activation steps and shows the checkout
+ * ID for support. Kept out of search results with noindex.
+ */
+import Base from '../../layouts/Base.astro';
+import MtButton from '../../components/mimictyper/MtButton.astro';
+import MtSteps from '../../components/mimictyper/MtSteps.astro';
+import MtFoot from '../../components/mimictyper/MtFoot.astro';
+import { SITE } from '../../lib/site';
+import { MIMICTYPER, RELEASE, MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
+import '../../styles/mimictyper.css';
+
+const title = `Thanks, you’re Pro! | MimicTyper | ${SITE.name}`;
+const description = 'Your MimicTyper Pro licence key is on its way. How to activate it.';
+---
+
+<Base title={title} description={description} image={MT_OG_IMAGE} noindex>
+  <main id="main" class="frame mtp">
+    <header>
+      <div class="mtp__kicker">
+        <p class="label label--signal">
+          <a href={MT_PATHS.product}>MimicTyper</a> &middot; Pro &middot; Purchase complete
+        </p>
+        <p class="label"><span class="hatch">////////</span></p>
+      </div>
+      <div class="head">
+        <div class="mtp__brand" data-reveal>
+          <img class="mtp__icon" src={MT_PATHS.icon} width="256" height="256" alt="" />
+          <h1 class="mtp__title">Thanks, you’re&nbsp;Pro!</h1>
+        </div>
+        <p class="mtp__lede" data-reveal style="--i:1">
+          Your licence key is in your email from Polar (check spam too). It starts with
+          <code class="key">{MIMICTYPER.keyPrefix}</code>.
+        </p>
+      </div>
+    </header>
+
+    <section class="mtp-ch" aria-labelledby="act-t">
+      <p class="mtp-ch__n label"><span class="label--signal">01</span> Activate</p>
+      <h2 id="act-t" class="mtp-ch__t">Three steps</h2>
+      <MtSteps />
+      <div class="mtp__cta">
+        <MtButton href={RELEASE.installer.href} primary download>Download for Windows &darr;</MtButton>
+        <a class="link" href={RELEASE.portable.href} download>Portable zip &darr;</a>
+      </div>
+
+      <aside class="mtp-note" aria-labelledby="help-t">
+        <h3 id="help-t">Didn’t get it within 10 minutes?</h3>
+        <p>
+          Email <a class="mtp-mail" href={`mailto:${MIMICTYPER.supportEmail}`}>{MIMICTYPER.supportEmail}</a>
+          <span data-checkout-line hidden> and include the checkout ID below</span>.
+        </p>
+        <p class="checkout" data-checkout-line hidden>
+          <span class="label">Checkout ID</span>
+          <code data-checkout-id></code>
+        </p>
+      </aside>
+    </section>
+
+    <MtFoot />
+  </main>
+</Base>
+
+<script>
+  /**
+   * Reads checkout_id from the URL Polar redirected to and shows it for
+   * support. The value is only ever set with textContent, never parsed as
+   * HTML, and is ignored unless it looks like an ID.
+   */
+  function ShowCheckoutId(): void {
+    const checkoutId = new URLSearchParams(window.location.search).get('checkout_id')?.trim() ?? '';
+    // Polar IDs are short tokens; anything else (including an unfilled
+    // {CHECKOUT_ID} template) is not worth showing
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(checkoutId)) return;
+
+    const target = document.querySelector<HTMLElement>('[data-checkout-id]');
+    if (!target) return;
+    target.textContent = checkoutId;
+    document.querySelectorAll<HTMLElement>('[data-checkout-line]').forEach((line) => (line.hidden = false));
+  }
+
+  ShowCheckoutId();
+</script>
+
+<style>
+  .head {
+    margin-top: clamp(2rem, 6vh, 4rem);
+  }
+  .mtp__kicker a:hover,
+  .mtp__kicker a:focus-visible {
+    color: var(--text);
+  }
+  .key {
+    font-family: var(--mono);
+    color: var(--signal);
+  }
+  .checkout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+  }
+  .checkout[hidden] {
+    display: none;
+  }
+  .checkout code {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+</style>

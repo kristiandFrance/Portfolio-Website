@@ -1,0 +1,212 @@
+---
+/**
+ * /mimictyper/ — the public download page for MimicTyper: icon, pitch and
+ * the Windows download, a dark/light screenshot pair, feature cards, the
+ * typing fingerprint, the SmartScreen note, requirements and a teaser for
+ * Pro. Links, prices and feature copy live in src/lib/mimictyper.ts. The
+ * build history and technical write-up stays at /now/mimictyper/.
+ */
+import Base from '../layouts/Base.astro';
+import MtButton from '../components/mimictyper/MtButton.astro';
+import MtFoot from '../components/mimictyper/MtFoot.astro';
+import { SITE } from '../lib/site';
+import { MIMICTYPER, RELEASE, FREE_FEATURES, PRO_FEATURES, MT_PATHS, MT_OG_IMAGE, MtMedia } from '../lib/mimictyper';
+import '../styles/mimictyper.css';
+
+const title = `MimicTyper: human-like typing for Windows | ${SITE.name}`;
+const description =
+  'MimicTyper is a free Windows app that types your document into Word, Google Docs or any other app with a natural human rhythm, and can learn to type like you.';
+
+const requirements = [
+  { k: 'System', v: 'Windows 10 or 11, 64-bit' },
+  { k: 'Graphics', v: 'A graphics driver with Vulkan support: any current NVIDIA, AMD or Intel driver' },
+  { k: 'Price', v: 'Free to use. Pro is an optional subscription.' },
+  { k: 'Version', v: RELEASE.version },
+  { k: 'Your data', v: 'Stays on your PC' },
+];
+---
+
+<Base title={title} description={description} image={MT_OG_IMAGE}>
+  <main id="main" class="frame mtp">
+    <!-- ── hero ───────────────────────────────────────── -->
+    <header>
+      <div class="mtp__kicker">
+        <p class="label label--signal">Software &middot; Windows 10 / 11</p>
+        <p class="label"><span class="hatch">////////</span></p>
+      </div>
+
+      <div class="hero">
+        <div class="mtp__brand" data-reveal>
+          <img class="mtp__icon" src={MT_PATHS.icon} width="256" height="256" alt="" />
+          <h1 class="mtp__title">MimicTyper</h1>
+        </div>
+        <p class="mtp__pitch" data-reveal style="--i:1">{MIMICTYPER.pitch}</p>
+        <div class="mtp__cta" data-reveal style="--i:2">
+          <MtButton href={RELEASE.installer.href} primary large download>Download for Windows &darr;</MtButton>
+          <a class="link" href={RELEASE.portable.href} download>Portable zip &darr;</a>
+          <a class="link" href={MT_PATHS.writeup}>How it works &rarr;</a>
+        </div>
+        <p class="label mtp__under" data-reveal style="--i:3">
+          Free &middot; Windows 10/11, 64-bit &middot; v{RELEASE.version}
+        </p>
+      </div>
+
+      <div class="mtp-pair mtp-pair--offset">
+        <figure class="mtp-shot" data-reveal>
+          <img src={MtMedia('preview-dark.webp')} width="1280" height="800" decoding="async" fetchpriority="high"
+            alt="MimicTyper in its dark theme: a document in the live preview on the left, typing-style sliders on the right, and a pile of fallen letter tiles along the bottom" />
+          <figcaption class="label">Dark theme &middot; live preview before anything is sent</figcaption>
+        </figure>
+        <figure class="mtp-shot" data-reveal style="--i:1">
+          <img src={MtMedia('preview-light.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="MimicTyper in its light theme, previewing a formatted document with the typing settings beside it" />
+          <figcaption class="label">Light theme</figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <!-- ── 01 features ────────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="feat-t">
+      <p class="mtp-ch__n label"><span class="label--signal">01</span> What it does</p>
+      <h2 id="feat-t" class="mtp-ch__t">A person at the keyboard, not a&nbsp;paste</h2>
+      <ul class="mtp-cards mtp-cards--3">
+        {FREE_FEATURES.map((f, i) => (
+          <li class="mtp-card" data-reveal style={`--i:${i % 3}`}>
+            <h3>{f.t}</h3>
+            <p>{f.d}</p>
+          </li>
+        ))}
+      </ul>
+      <figure class="mtp-shot panel" data-reveal>
+        <img src={MtMedia('compact-panel.webp')} width="400" height="176" loading="lazy" decoding="async"
+          alt="The compact always-on-top panel MimicTyper shows while typing, with progress, pause and stop" />
+        <figcaption class="label">The always-on-top panel while it types into another app</figcaption>
+      </figure>
+    </section>
+
+    <!-- ── 02 fingerprint ─────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="fp-t">
+      <p class="mtp-ch__n label"><span class="label--signal">02</span> Your typing fingerprint</p>
+      <h2 id="fp-t" class="mtp-ch__t">It learns how you&nbsp;type</h2>
+      <p class="mtp-ch__lede">
+        The Practice tab is a monkeytype-style typing test. While you type, MimicTyper records your key timing in a
+        local database and learns “My style”: your fast and slow letter pairs, how long you hold keys, which keys you
+        fumble and how you fix them. Then it can type like you. Nothing leaves your PC.
+      </p>
+      <div class="mtp-pair">
+        <figure class="mtp-shot" data-reveal>
+          <img src={MtMedia('practice.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="The Practice tab: a minimal typing test with the words to type and a live speed readout" />
+          <figcaption class="label">Practice: a minimal typing test</figcaption>
+        </figure>
+        <figure class="mtp-shot" data-reveal style="--i:1">
+          <img src={MtMedia('my-style.webp')} width="1280" height="800" loading="lazy" decoding="async"
+            alt="The My style page: typing speed, accuracy, a list of typing quirks, a keyboard speed heat map and correction habits" />
+          <figcaption class="label">My style: your quirks in plain language</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ── 03 install ─────────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="inst-t">
+      <p class="mtp-ch__n label"><span class="label--signal">03</span> Install</p>
+      <h2 id="inst-t" class="mtp-ch__t">Requirements</h2>
+      <dl class="mtp-rows">
+        {requirements.map((r) => (
+          <div>
+            <dt class="label">{r.k}</dt>
+            <dd>{r.v}</dd>
+          </div>
+        ))}
+      </dl>
+      <aside class="mtp-note" aria-labelledby="ss-t">
+        <h3 id="ss-t">Windows says “Windows protected your PC”?</h3>
+        <p>
+          Click <b>More info</b>, then <b>Run anyway</b>. New downloads that aren’t code-signed take time to build a
+          reputation with Microsoft SmartScreen.
+        </p>
+      </aside>
+      <div class="mtp__cta">
+        <MtButton href={RELEASE.installer.href} primary download>Download for Windows &darr;</MtButton>
+        <a class="link" href={RELEASE.portable.href} download>Portable zip &darr;</a>
+        <a class="link" href={MT_PATHS.download}>Version and checksums &rarr;</a>
+      </div>
+    </section>
+
+    <!-- ── 04 pro teaser ──────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="pro-t">
+      <p class="mtp-ch__n label"><span class="label--signal">04</span> Pro</p>
+      <h2 id="pro-t" class="mtp-ch__t">Want more? MimicTyper&nbsp;Pro</h2>
+      <a class="teaser" href={MT_PATHS.pro}>
+        <span class="teaser__body">
+          <span class="label label--signal">Add-on subscription</span>
+          <span class="teaser__list">{PRO_FEATURES.map((f) => f.t).join(' · ')}</span>
+          <span class="teaser__price">
+            From {MIMICTYPER.priceMonthly} a month, or {MIMICTYPER.priceYearly} a year. Everything in the free app stays free.
+          </span>
+        </span>
+        <span class="teaser__go label" aria-hidden="true">See Pro &rarr;</span>
+      </a>
+    </section>
+
+    <p class="mtp-resp">
+      <span class="label label--signal">Use responsibly</span>
+      MimicTyper sends real keystrokes to the focused window, so respect the rules of any platform, school or employer
+      where you use it.
+    </p>
+
+    <MtFoot />
+  </main>
+</Base>
+
+<style>
+  .hero {
+    margin-top: clamp(2rem, 6vh, 4rem);
+  }
+  .panel {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    max-width: 25rem;
+  }
+
+  /* the Pro teaser: one wide ruled card, copper-lit, whole card is a link */
+  .teaser {
+    margin-top: clamp(2rem, 5vh, 3rem);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1.5rem;
+    padding: clamp(1.4rem, 3vw, 2.4rem);
+    border: 1px solid var(--signal-line);
+    background:
+      radial-gradient(120% 90% at 100% 0%, var(--signal-dim), transparent 60%),
+      var(--panel);
+    transition: border-color 0.3s var(--ease);
+  }
+  .teaser:hover,
+  .teaser:focus-visible {
+    border-color: var(--signal);
+  }
+  .teaser__body {
+    display: grid;
+    gap: 0.8rem;
+  }
+  .teaser__list {
+    font-family: var(--name);
+    font-weight: 700;
+    font-size: clamp(1.3rem, 2.4vw, 2rem);
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .teaser__price {
+    font-weight: 300;
+    color: var(--text-2);
+  }
+  .teaser__go {
+    color: var(--text);
+  }
+  .teaser:hover .teaser__go,
+  .teaser:focus-visible .teaser__go {
+    color: var(--signal);
+  }
+</style>

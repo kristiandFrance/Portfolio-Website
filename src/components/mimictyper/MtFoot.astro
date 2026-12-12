@@ -1,0 +1,44 @@
+---
+/**
+ * The closing strip on every MimicTyper page: support email, the sibling
+ * pages and the copyright line. The source is private, so there is no
+ * repository link.
+ */
+import { MIMICTYPER, MT_PATHS } from '../../lib/mimictyper';
+---
+
+<footer class="mt-foot">
+  <nav class="mt-foot__links" aria-label="MimicTyper links">
+    <a class="link" href={MT_PATHS.product}>MimicTyper</a>
+    <a class="link" href={MT_PATHS.download}>Download</a>
+    <a class="link" href={MT_PATHS.pro}>Pro</a>
+    <a class="link" href={MT_PATHS.writeup}>How it was built</a>
+    <a class="link" href={`mailto:${MIMICTYPER.supportEmail}`}>{MIMICTYPER.supportEmail}</a>
+  </nav>
+  <p class="label">{MIMICTYPER.copyright}</p>
+</footer>
+
+<style>
+  .mt-foot {
+    margin-top: clamp(5rem, 12vh, 8rem);
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--rule);
+    display: grid;
+    gap: 1rem;
+  }
+  .mt-foot__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 2rem;
+  }
+  .mt-foot__links .link {
+    text-transform: none;
+    letter-spacing: 0.06em;
+  }
+  .mt-foot .label {
+    max-width: none;
+    text-transform: none;
+    letter-spacing: 0.06em;
+  }
+</style>

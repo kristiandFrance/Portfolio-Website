@@ -1,0 +1,301 @@
+/* ============================================================
+   MimicTyper pages — /mimictyper/, /mimictyper/pro/ and
+   /mimictyper/success/. Same grammar as the write-up at
+   /now/mimictyper/: numbered chapter labels in a narrow column,
+   heavy Saira headings, warm hairlines, one copper accent.
+   Everything is namespaced under .mtp so it can't leak.
+   ============================================================ */
+
+.mtp {
+  padding: calc(var(--header-h) + 3rem) var(--gutter) 6rem;
+}
+.mtp ol,
+.mtp ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── head ── */
+.mtp__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.mtp__brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.4rem);
+}
+.mtp__icon {
+  width: clamp(3.2rem, 6vw, 5.5rem);
+  height: auto;
+  flex: none;
+}
+.mtp__title {
+  font-family: var(--name);
+  font-weight: 800;
+  text-transform: none;
+  font-size: clamp(3rem, 9vw, 7rem);
+  line-height: 0.9;
+  letter-spacing: -0.025em;
+}
+.mtp__pitch {
+  margin-top: 1.4rem;
+  font-weight: 250;
+  font-size: clamp(1.3rem, 2.4vw, 2.1rem);
+  line-height: 1.2;
+  color: var(--text-2);
+  max-width: 28ch;
+}
+.mtp__lede {
+  margin-top: 1.4rem;
+  font-size: clamp(1.02rem, 1.2vw, 1.15rem);
+  font-weight: 300;
+  line-height: 1.75;
+  color: var(--text);
+  max-width: 50ch;
+}
+.mtp__cta {
+  margin-top: 2.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+}
+.mtp__under {
+  margin-top: 1rem;
+}
+
+/* ── chapters ── */
+.mtp-ch {
+  margin-top: clamp(6rem, 15vh, 10rem);
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+.mtp-ch__n {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.mtp-ch__n span {
+  margin-right: 0.8em;
+}
+.mtp-ch__t {
+  font-family: var(--name);
+  font-weight: 800;
+  text-transform: none;
+  font-size: clamp(2rem, 4.8vw, 4.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  margin: clamp(1.2rem, 3vh, 2rem) 0 0;
+}
+.mtp-ch__lede {
+  margin-top: 1.4rem;
+  font-size: clamp(1.02rem, 1.2vw, 1.15rem);
+  font-weight: 300;
+  line-height: 1.75;
+  color: var(--text-2);
+  max-width: 58ch;
+}
+@media (min-width: 64rem) {
+  .mtp-ch {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+    column-gap: clamp(2rem, 4vw, 4rem);
+  }
+  .mtp-ch > * {
+    grid-column: 2;
+  }
+  .mtp-ch > .mtp-ch__n {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .mtp-ch > .mtp-ch__t {
+    margin-top: 0;
+  }
+}
+
+/* ── screenshots ── */
+.mtp-shot img {
+  width: 100%;
+  height: auto;
+  box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.5);
+}
+.mtp-shot figcaption {
+  margin-top: 0.8rem;
+}
+.mtp-pair {
+  margin-top: clamp(3rem, 8vh, 5rem);
+  display: grid;
+  gap: 2.5rem;
+}
+@media (min-width: 56rem) {
+  .mtp-pair {
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: start;
+  }
+  .mtp-pair--offset > :last-child {
+    margin-top: clamp(4rem, 12vh, 8rem);
+  }
+}
+
+/* ── cards: features, Pro features, prices ── */
+.mtp-cards {
+  margin-top: clamp(2.5rem, 6vh, 4rem);
+  display: grid;
+  gap: 1px;
+  background: var(--rule-soft);
+  border: 1px solid var(--rule-soft);
+}
+.mtp-card {
+  position: relative;
+  padding: clamp(1.3rem, 2.5vw, 2rem);
+  background: var(--ground);
+}
+.mtp-card h3 {
+  font-family: var(--name);
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: -0.005em;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+.mtp-card p {
+  margin-top: 0.55rem;
+  font-weight: 300;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.mtp-card__tag {
+  display: inline-block;
+  margin-bottom: 0.9rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--rule);
+}
+.mtp-card__tag.label--signal {
+  border-color: var(--signal-line);
+}
+@media (min-width: 48rem) {
+  .mtp-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .mtp-cards--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ── notes: a ruled aside with a copper edge ── */
+.mtp-note {
+  margin-top: clamp(2rem, 5vh, 3rem);
+  padding: 1.2rem 1.4rem;
+  border-left: 3px solid var(--signal);
+  background: var(--panel);
+}
+.mtp-note h3 {
+  font-family: var(--name);
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1.1rem;
+}
+.mtp-note p {
+  margin-top: 0.5rem;
+  font-weight: 300;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.mtp-note b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── thin-ruled label/value rows ── */
+.mtp-rows {
+  margin-top: clamp(2rem, 5vh, 3rem);
+  border-bottom: 1px solid var(--rule-soft);
+}
+.mtp-rows div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1.25rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule-soft);
+  align-items: baseline;
+}
+.mtp-rows dd {
+  margin: 0;
+  color: var(--text-2);
+  font-weight: 300;
+}
+
+/* ── FAQ ── */
+.mtp-faq {
+  margin-top: clamp(2rem, 5vh, 3rem);
+}
+.mtp-faq details {
+  border-top: 1px solid var(--rule-soft);
+}
+.mtp-faq details:last-child {
+  border-bottom: 1px solid var(--rule-soft);
+}
+.mtp-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--name);
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.mtp-faq summary::-webkit-details-marker {
+  display: none;
+}
+.mtp-faq summary::after {
+  content: '+';
+  font-family: var(--mono);
+  color: var(--signal);
+}
+.mtp-faq details[open] summary::after {
+  content: '\2212';
+}
+.mtp-faq details p {
+  padding-bottom: 1.2rem;
+  font-weight: 300;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* the copper mailto used in running text */
+.mtp-mail {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  color: var(--signal);
+  overflow-wrap: anywhere;
+  text-decoration: underline 1px var(--signal-line);
+  text-underline-offset: 0.2em;
+}
+.mtp-mail:hover,
+.mtp-mail:focus-visible {
+  text-decoration-color: var(--signal);
+}
+
+.mtp-resp {
+  margin-top: clamp(4rem, 10vh, 6rem);
+  font-weight: 300;
+  line-height: 1.7;
+  color: var(--text-2);
+  max-width: 70ch;
+}
+.mtp-resp .label {
+  margin-right: 0.8em;
+}
