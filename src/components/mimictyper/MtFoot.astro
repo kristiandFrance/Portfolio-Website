@@ -1,7 +1,7 @@
 ---
 /**
  * The closing strip on every MimicTyper page: support email, the sibling
- * pages and the copyright line. The source is private, so there is no
+ * pages, the three policies and the copyright line. The source is private, so there is no
  * repository link.
  */
 import { MIMICTYPER, MT_PATHS } from '../../lib/mimictyper';
@@ -14,6 +14,11 @@ import { MIMICTYPER, MT_PATHS } from '../../lib/mimictyper';
     <a class="link" href={MT_PATHS.pro}>Pro</a>
     <a class="link" href={MT_PATHS.writeup}>How it was built</a>
     <a class="link" href={`mailto:${MIMICTYPER.supportEmail}`}>{MIMICTYPER.supportEmail}</a>
+  </nav>
+  <nav class="mt-foot__links" aria-label="MimicTyper policies">
+    <a class="link" href={MT_PATHS.terms}>Terms of use</a>
+    <a class="link" href={MT_PATHS.privacy}>Privacy policy</a>
+    <a class="link" href={MT_PATHS.refunds}>Refund policy</a>
   </nav>
   <p class="label">{MIMICTYPER.copyright}</p>
 </footer>

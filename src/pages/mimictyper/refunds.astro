@@ -1,0 +1,12 @@
+---
+/**
+ * /mimictyper/refunds/ — renders src/legal/refunds.md inside the shared legal
+ * layout. The app links to this address, so keep it stable.
+ */
+import MtLegal from '../../components/mimictyper/MtLegal.astro';
+import { Content, frontmatter } from '../../legal/refunds.md';
+---
+
+<MtLegal title={frontmatter.title} description={frontmatter.description} updated={frontmatter.updated} current="refunds">
+  <Content />
+</MtLegal>

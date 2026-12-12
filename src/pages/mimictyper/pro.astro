@@ -36,22 +36,27 @@ const comparison = [
   ...PRO_FEATURES.map((f) => ({ t: f.t, pro: true })),
 ];
 
-const faqs = [
+/* an answer may end with one link (`more`), rendered after the text */
+const faqs: { q: string; a: string; more?: { t: string; h: string } }[] = [
   {
     q: 'How many PCs can I use it on?',
     a: `Up to ${MIMICTYPER.maxPcs}. To free a PC, use Deactivate in the app or Polar’s customer portal, then activate on the new one.`,
+    more: { t: 'Open the customer portal', h: MIMICTYPER.portal },
   },
   {
     q: 'How do I cancel?',
-    a: 'From the link in your receipt email, or in the Polar customer portal. Pro stays active until the end of the period you paid for, then the key stops working and MimicTyper carries on as the free edition.',
+    a: 'In Polar’s customer portal, which the “Manage subscription” button in the app also opens, or from the link in your receipt email. You can change plans there too. Pro stays active until the end of the period you paid for, then the key stops working and MimicTyper carries on as the free edition.',
+    more: { t: 'Open the customer portal', h: MIMICTYPER.portal },
   },
   {
     q: 'Can I get a refund?',
-    a: MIMICTYPER.refundPolicy,
+    a: `Yes. Email ${MIMICTYPER.supportEmail} within 14 days of your first payment for a full refund, or within 7 days of a renewal you meant to cancel. Your rights under the Consumer Guarantees Act aren’t affected.`,
+    more: { t: 'Read the refund policy', h: MT_PATHS.refunds },
   },
   {
     q: 'Is my typing data uploaded?',
     a: 'No. Your typing data stays on your PC. Only the licence key check talks to Polar.',
+    more: { t: 'Read the privacy policy', h: MT_PATHS.privacy },
   },
   {
     q: 'Does it need the internet?',
@@ -59,7 +64,7 @@ const faqs = [
   },
   {
     q: 'Which currencies?',
-    a: 'Prices are in US dollars. Polar shows any local tax at checkout.',
+    a: `Pro is ${MIMICTYPER.priceMonthly} (${MIMICTYPER.priceMonthlyNz}) a month or ${MIMICTYPER.priceYearly} (${MIMICTYPER.priceYearlyNz}) a year. Polar shows your local price and any tax at checkout.`,
   },
 ];
 
@@ -160,21 +165,29 @@ function FeatureTag(shipped: boolean): string | null {
         <article class="price" aria-labelledby="pm-t">
           <h3 id="pm-t" class="label">Monthly</h3>
           <p class="price__v">{MIMICTYPER.priceMonthly}<small>/ month</small></p>
+          <p class="price__nz">{MIMICTYPER.priceMonthlyNz} / month</p>
           <p class="price__n">Cancel any time.</p>
           <MtButton href={MIMICTYPER.checkout} external>Get MimicTyper Pro &#8599;</MtButton>
         </article>
         <article class="price price--best" aria-labelledby="py-t">
           <h3 id="py-t" class="label label--signal">Yearly &middot; Best value</h3>
           <p class="price__v">{MIMICTYPER.priceYearly}<small>/ year</small></p>
-          <p class="price__n">That’s {MIMICTYPER.yearlySaving} on monthly.</p>
+          <p class="price__nz">{MIMICTYPER.priceYearlyNz} / year</p>
+          <p class="price__n">Compared with monthly, you {MIMICTYPER.yearlySaving}.</p>
           <MtButton href={MIMICTYPER.checkout} primary external>Get MimicTyper Pro &#8599;</MtButton>
         </article>
       </div>
       <p class="fine">
-        You pick monthly or yearly at checkout. Payments, tax and receipts are handled by Polar, the merchant of record.
+        You pick monthly or yearly at checkout, and Polar shows the price in your local currency. Payments, tax and
+        receipts are handled by Polar, the merchant of record.
         One licence key works on up to {MIMICTYPER.maxPcs} PCs, is checked weekly and works offline for
-        {MIMICTYPER.offlineDays} days.
+        {MIMICTYPER.offlineDays} days. By subscribing you agree to the terms of use.
       </p>
+      <nav class="legal-links" aria-label="Policies">
+        <a class="link" href={MT_PATHS.terms}>Terms of use</a>
+        <a class="link" href={MT_PATHS.privacy}>Privacy policy</a>
+        <a class="link" href={MT_PATHS.refunds}>Refund policy</a>
+      </nav>
     </section>
 
     <!-- ── 04 how it works ────────────────────────────── -->
@@ -196,7 +209,10 @@ function FeatureTag(shipped: boolean): string | null {
         {faqs.map((f) => (
           <details>
             <summary>{f.q}</summary>
-            <p>{f.a}</p>
+            <p>
+              {f.a}
+              {f.more && <a class="link faq__more" href={f.more.h} rel={f.more.h.startsWith('http') ? 'noopener' : undefined}>{f.more.t} &rarr;</a>}
+            </p>
           </details>
         ))}
       </div>
@@ -307,6 +323,24 @@ function FeatureTag(shipped: boolean): string | null {
     line-height: 1;
     letter-spacing: -0.02em;
     color: var(--text);
+  }
+  .price__nz {
+    margin-top: -0.2rem;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    color: var(--text-2);
+  }
+  .legal-links {
+    margin-top: 0.9rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.75rem;
+  }
+  .faq__more {
+    display: block;
+    margin-top: 0.6rem;
+    min-height: 0;
   }
   .price__v small {
     margin-left: 0.35em;

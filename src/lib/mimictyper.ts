@@ -28,15 +28,18 @@ export const MIMICTYPER = {
   supportEmail: 'MimicTyper@kdfr.nz',
   priceMonthly: 'US$9.99',
   priceYearly: 'US$99.99',
+  /* the same plans in New Zealand dollars; Polar shows each buyer their
+     local price at checkout */
+  priceMonthlyNz: 'NZ$14.99',
+  priceYearlyNz: 'NZ$149.99',
+  /* Polar's customer portal: cancel, change plan, free a PC */
+  portal: 'https://polar.sh/mimictyper/portal',
   yearlySaving: 'save about 17%',
   maxPcs: 3,
   keyPrefix: 'MTPRO',
   offlineDays: 14,
   /* characters per run the free edition types in My style */
   freeMyStyleLimit: '1,000',
-  /* PLACEHOLDER: Kristian hasn't decided the refund policy yet. Replace
-     this sentence once he has; it's shown in the Pro FAQ. */
-  refundPolicy: 'Refund policy to be confirmed. For now, email MimicTyper@kdfr.nz with any refund question.',
 } as const;
 
 /**
@@ -51,13 +54,13 @@ export const RELEASE = {
     name: 'MimicTyper-Setup.exe',
     href: withBase('/downloads/MimicTyper-Setup.exe'),
     size: '3.2 MB',
-    sha256: 'b6450e18b52564c15678efa1ce80146ecfba57f36b09dc01def8999860d686a2',
+    sha256: 'b34c2996881bf0ad814c367c80bf3cf0f5f8680fd0899a3f80d100c356b044ac',
   },
   portable: {
     name: 'MimicTyper-Portable.zip',
     href: withBase('/downloads/MimicTyper-Portable.zip'),
     size: '1.9 MB',
-    sha256: '8af9982e6d61ac5ff4247764e880092f9351c7d279f5bd2ec795a900e145a7b5',
+    sha256: '27dcca34a97dcdb09f52289af20c01aeb98e52931e0e402246436d9eec1b738b',
   },
   sums: {
     name: 'SHA256SUMS.txt',
@@ -136,6 +139,9 @@ export const MT_PATHS = {
   product: withBase('/mimictyper/'),
   download: withBase('/mimictyper/download/'),
   pro: withBase('/mimictyper/pro/'),
+  terms: withBase('/mimictyper/terms/'),
+  privacy: withBase('/mimictyper/privacy/'),
+  refunds: withBase('/mimictyper/refunds/'),
   writeup: withBase('/now/mimictyper/'),
   icon: withBase('/media/mimictyper/icon.png'),
 } as const;

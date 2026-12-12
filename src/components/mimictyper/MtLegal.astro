@@ -1,0 +1,132 @@
+---
+/**
+ * Shared layout for the MimicTyper legal pages (terms, privacy, refunds):
+ * kicker, title and "last updated" line, the rendered markdown from
+ * src/legal/, a row of links to the other two policies, and the footer.
+ * Edit the policy text in src/legal/*.md, not here.
+ */
+import Base from '../../layouts/Base.astro';
+import MtFoot from './MtFoot.astro';
+import { SITE } from '../../lib/site';
+import { MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
+import '../../styles/mimictyper.css';
+
+interface Props {
+  title: string;
+  description: string;
+  /** e.g. "12 December 2026", from the markdown's frontmatter */
+  updated: string;
+  /** which policy this is, so the cross-links can skip it */
+  current: 'terms' | 'privacy' | 'refunds';
+}
+
+const { title, description, updated, current } = Astro.props;
+
+const policies = [
+  { id: 'terms', t: 'Terms of use', h: MT_PATHS.terms },
+  { id: 'privacy', t: 'Privacy policy', h: MT_PATHS.privacy },
+  { id: 'refunds', t: 'Refund policy', h: MT_PATHS.refunds },
+].filter((p) => p.id !== current);
+---
+
+<Base title={`${title} | ${SITE.name}`} description={description} image={MT_OG_IMAGE}>
+  <main id="main" class="frame mtp">
+    <header>
+      <div class="mtp__kicker">
+        <p class="label label--signal">
+          <a href={MT_PATHS.product}>MimicTyper</a> &middot; Legal
+        </p>
+        <p class="label">Last updated {updated}</p>
+      </div>
+      <h1 class="legal__title">{title}</h1>
+    </header>
+
+    <article class="legal">
+      <slot />
+    </article>
+
+    <nav class="legal__more" aria-label="Other policies">
+      {policies.map((p) => <a class="link" href={p.h}>{p.t} &rarr;</a>)}
+    </nav>
+
+    <MtFoot />
+  </main>
+</Base>
+
+<style>
+  .mtp__kicker a:hover,
+  .mtp__kicker a:focus-visible {
+    color: var(--text);
+  }
+  .legal__title {
+    margin-top: clamp(2rem, 6vh, 4rem);
+    font-family: var(--name);
+    font-weight: 800;
+    text-transform: none;
+    font-size: clamp(2.2rem, 5.5vw, 4.6rem);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    max-width: 18ch;
+  }
+
+  /* readable long-form policy text, in the site's voice */
+  .legal {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
+    max-width: 68ch;
+  }
+  .legal :global(h2) {
+    margin-top: 2.6rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule-soft);
+    font-family: var(--name);
+    font-weight: 650;
+    text-transform: none;
+    letter-spacing: -0.005em;
+    font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+  }
+  .legal :global(p),
+  .legal :global(li) {
+    font-weight: 300;
+    line-height: 1.75;
+    color: var(--text-2);
+  }
+  .legal :global(p) {
+    margin-top: 0.9rem;
+  }
+  .legal :global(ul) {
+    list-style: disc;
+    margin: 0.9rem 0 0;
+    padding-left: 1.2rem;
+  }
+  .legal :global(li + li) {
+    margin-top: 0.45rem;
+  }
+  .legal :global(li::marker) {
+    color: var(--signal);
+  }
+  .legal :global(strong) {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .legal :global(a) {
+    color: var(--signal);
+    text-decoration: underline 1px var(--signal-line);
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+  }
+  .legal :global(a:hover),
+  .legal :global(a:focus-visible) {
+    text-decoration-color: var(--signal);
+  }
+  .legal :global(code) {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--text);
+  }
+  .legal__more {
+    margin-top: 3rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+  }
+</style>
