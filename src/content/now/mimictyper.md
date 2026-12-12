@@ -6,7 +6,7 @@ summary: >-
   noticed and fixed, and a typing fingerprint learned from a few typing
   tests by a fuzzy-logic model. Written in modern C++ with a Vulkan-rendered
   Dear ImGui interface.
-status: 'v0.1.0 · free, with an optional Pro add-on'
+status: 'v0.2.0 · free, with an optional Pro add-on'
 order: 0
 facts:
   - { label: 'Language', value: 'C++ · MSBuild' }

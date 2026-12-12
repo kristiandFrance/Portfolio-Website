@@ -44,23 +44,28 @@ export const MIMICTYPER = {
 
 /**
  * The current release. Files live in public/downloads/ and keep the same
- * names every version, so links never change: upload the new files over
+ * names every version, so links never change: copy the new files over
  * the old ones and update `version`, the sizes and the hashes here.
+ * public/downloads/latest.json is the app's update manifest (0.2.0 and
+ * later update themselves from it); it must ship in the same push as the
+ * installer and zip it points to, never ahead of them.
  */
 export const RELEASE = {
-  version: '0.1.0',
+  version: '0.2.0',
   signed: false,
+  /* versions before this one have no updater: their users reinstall once */
+  firstSelfUpdating: '0.2.0',
   installer: {
     name: 'MimicTyper-Setup.exe',
     href: withBase('/downloads/MimicTyper-Setup.exe'),
-    size: '3.2 MB',
-    sha256: 'b34c2996881bf0ad814c367c80bf3cf0f5f8680fd0899a3f80d100c356b044ac',
+    size: '3.4 MB',
+    sha256: '6bf10f12e47672f9ab507c67b1963d0202e2dea69601e860863fecaad3f9c945',
   },
   portable: {
     name: 'MimicTyper-Portable.zip',
     href: withBase('/downloads/MimicTyper-Portable.zip'),
-    size: '1.9 MB',
-    sha256: '27dcca34a97dcdb09f52289af20c01aeb98e52931e0e402246436d9eec1b738b',
+    size: '2.0 MB',
+    sha256: '628a7e9e223be3199c7a169af55e28b28b5aca8a5117f1e533892d811b7b4670',
   },
   sums: {
     name: 'SHA256SUMS.txt',

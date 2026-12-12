@@ -1,0 +1,200 @@
+---
+/**
+ * The live typing demo: a sentence typed into the page with MimicTyper's
+ * timing, typos and fixes, a rhythm trace, live readouts and a switch
+ * between an average typist and Kristian's measured style. Behaviour is
+ * src/scripts/typing-demo.js (one instance per [data-typing-demo] root);
+ * this component is its markup and styles, shared by /now/mimictyper/
+ * and /mimictyper/download/.
+ */
+interface Props {
+  /** the sentence to type */
+  text?: string;
+}
+
+const {
+  text = 'Real typing has structure: fast pairs, slow reaches, bursts through familiar words, and the odd typo caught a key or two later.',
+} = Astro.props;
+---
+
+<div class="td" data-typing-demo data-text={text}>
+  <p class="sr-only">
+    Animated demonstration. The sentence below is typed out with human timing, including typos that are noticed
+    and corrected. The finished sentence reads: {text}
+  </p>
+  <p class="td__text" data-td-text aria-hidden="true">{text}</p>
+
+  <svg class="td__trace" data-td-trace viewBox="0 0 1000 64" preserveAspectRatio="none" aria-hidden="true">
+    <line class="td__base" x1="0" x2="1000" y1="44" y2="44"></line>
+  </svg>
+
+  <div class="td__bar">
+    <dl class="td__read" aria-live="off">
+      <div><dt class="label">WPM</dt><dd data-td-wpm>00</dd></div>
+      <div><dt class="label">Keys</dt><dd data-td-keys>000</dd></div>
+      <div><dt class="label">Typos</dt><dd data-td-typos>0</dd></div>
+      <div><dt class="label">Fixed</dt><dd data-td-fixed>0</dd></div>
+    </dl>
+    <div class="td__ctl" role="group" aria-label="Typist">
+      <button type="button" class="td__btn" data-td-profile="average" aria-pressed="false">Average typist</button>
+      <button type="button" class="td__btn" data-td-profile="mine" aria-pressed="true">My style</button>
+      <button type="button" class="td__btn td__btn--ghost" data-td-replay>Replay &#8635;</button>
+    </div>
+  </div>
+
+  <p class="td__note">
+    Each tick is one keystroke, as tall as the pause before it. <span class="td__key td__key--typo"></span> a
+    mistake, <span class="td__key td__key--back"></span> a backspace. This is a small JavaScript sketch of the
+    planner; the app itself plans in C++ and types through <code>SendInput</code>. “My style” uses my measured
+    fingerprint, including a habit of hitting S when aiming for A.
+  </p>
+</div>
+
+<script>
+  import '../../scripts/typing-demo.js';
+</script>
+
+<style>
+  /* ── the demo ── */
+  .td {
+    margin-top: clamp(2rem, 5vh, 3.5rem);
+  }
+  .td__text {
+    font-weight: 300;
+    font-size: clamp(1.45rem, 3.1vw, 2.9rem);
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--text);
+    max-width: 32ch;
+    min-height: calc(1.3em * 4);
+  }
+  .td__text :global(.td__typo) {
+    color: var(--signal);
+    text-decoration: underline 2px var(--signal-line);
+    text-underline-offset: 0.18em;
+  }
+  .td__text :global(.td__caret) {
+    display: inline-block;
+    width: 0.09em;
+    height: 1em;
+    margin-left: 0.04em;
+    vertical-align: -0.12em;
+    background: var(--signal);
+  }
+  .td__text :global(.td__caret--rest) {
+    animation: td-blink 1.05s steps(1) infinite;
+  }
+  @keyframes td-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  .td__trace {
+    display: block;
+    width: 100%;
+    height: 4.5rem;
+    margin-top: 2.2rem;
+    overflow: visible;
+  }
+  .td__trace :global(.td__base) {
+    stroke: var(--rule-strong);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .td__trace :global(.td__tick) {
+    stroke: var(--text-2);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .td__trace :global(.td__tick--typo) {
+    stroke: var(--signal);
+    stroke-width: 2;
+  }
+  .td__trace :global(.td__tick--back) {
+    stroke: var(--signal-line);
+  }
+  .td__bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1.5rem 2rem;
+    margin-top: 1.4rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .td__read {
+    display: flex;
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+  }
+  .td__read dd {
+    font-family: var(--mono);
+    font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    margin-top: 0.2rem;
+  }
+  .td__read div:first-child dd {
+    color: var(--signal);
+  }
+  .td__ctl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .td__btn {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    background: none;
+    border: 1px solid var(--rule);
+    padding: 0.7rem 1rem;
+    min-height: 44px;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .td__btn:hover,
+  .td__btn:focus-visible {
+    color: var(--text);
+    border-color: var(--rule-strong);
+  }
+  .td__btn[aria-pressed='true'] {
+    color: var(--text);
+    border-color: var(--signal);
+  }
+  .td__btn--ghost {
+    border-color: transparent;
+  }
+  .td__note {
+    margin-top: 1.4rem;
+    font-size: 0.88rem;
+    font-weight: 300;
+    line-height: 1.7;
+    color: var(--text-3);
+    max-width: 66ch;
+  }
+  .td__key {
+    display: inline-block;
+    width: 2px;
+    height: 0.9em;
+    vertical-align: -0.1em;
+    background: var(--signal);
+  }
+  .td__key--back {
+    background: var(--signal-line);
+    vertical-align: -0.45em;
+  }
+  .td code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: var(--text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td__text :global(.td__caret--rest) {
+      animation: none;
+    }
+  }
+</style>

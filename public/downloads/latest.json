@@ -1,0 +1,13 @@
+{
+    "version":  "0.2.0",
+    "url":  "https://kristiandfrance.com/downloads/MimicTyper-Setup.exe",
+    "sha256":  "6bf10f12e47672f9ab507c67b1963d0202e2dea69601e860863fecaad3f9c945",
+    "size":  3354558,
+    "notes":  "",
+    "released":  "2026-12-13",
+    "portable":  {
+                     "url":  "https://kristiandfrance.com/downloads/MimicTyper-Portable.zip",
+                     "sha256":  "628a7e9e223be3199c7a169af55e28b28b5aca8a5117f1e533892d811b7b4670",
+                     "size":  2039156
+                 }
+}

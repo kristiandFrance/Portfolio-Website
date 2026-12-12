@@ -2,13 +2,14 @@
 /**
  * /mimictyper/download/ — the release page the installer's "updates" link
  * opens: the installer and portable zip served from public/downloads/,
- * the version, file sizes, SHA-256 hashes, requirements and the
- * SmartScreen note. Version, sizes and hashes come from RELEASE in
+ * the version, file sizes, SHA-256 hashes, a note on updating, the live
+ * typing demo from the write-up, requirements and the SmartScreen note. Version, sizes and hashes come from RELEASE in
  * src/lib/mimictyper.ts; update them there with each new release.
  */
 import Base from '../../layouts/Base.astro';
 import MtButton from '../../components/mimictyper/MtButton.astro';
 import MtFoot from '../../components/mimictyper/MtFoot.astro';
+import TypingDemo from '../../components/mimictyper/TypingDemo.astro';
 import { SITE } from '../../lib/site';
 import { RELEASE, MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
 import '../../styles/mimictyper.css';
@@ -55,9 +56,25 @@ const requirements = [
       </div>
     </header>
 
-    <!-- ── 01 smartscreen + requirements ──────────────── -->
+    <aside class="mtp-note" aria-labelledby="upd-t">
+      <h3 id="upd-t">Updating from 0.1.0?</h3>
+      <p>
+        From {RELEASE.firstSelfUpdating}, MimicTyper updates itself when a new version is out. Older copies can’t, so
+        if you have 0.1.0, download and install this version once from this page. After that, updates arrive in the
+        app.
+      </p>
+    </aside>
+
+    <!-- ── 01 live demo ───────────────────────────────── -->
+    <section class="mtp-ch" aria-labelledby="demo-t">
+      <p class="mtp-ch__n label"><span class="label--signal">01</span> Live demo</p>
+      <h2 id="demo-t" class="mtp-ch__t">Watch it&nbsp;type</h2>
+      <TypingDemo />
+    </section>
+
+    <!-- ── 02 smartscreen + requirements ──────────────── -->
     <section class="mtp-ch" aria-labelledby="req-t">
-      <p class="mtp-ch__n label"><span class="label--signal">01</span> Before you install</p>
+      <p class="mtp-ch__n label"><span class="label--signal">02</span> Before you install</p>
       <h2 id="req-t" class="mtp-ch__t">Requirements</h2>
       <dl class="mtp-rows">
         {requirements.map((r) => (
@@ -80,9 +97,9 @@ const requirements = [
       }
     </section>
 
-    <!-- ── 02 checksums ───────────────────────────────── -->
+    <!-- ── 03 checksums ───────────────────────────────── -->
     <section class="mtp-ch" aria-labelledby="sum-t">
-      <p class="mtp-ch__n label"><span class="label--signal">02</span> Verify</p>
+      <p class="mtp-ch__n label"><span class="label--signal">03</span> Verify</p>
       <h2 id="sum-t" class="mtp-ch__t">SHA-256 checksums</h2>
       <p class="mtp-ch__lede">
         To check a download, run <code>Get-FileHash .\{RELEASE.installer.name}</code> in PowerShell and compare the
