@@ -31,7 +31,7 @@ export const PRO_STATUS: ProStatus = 'available';
  * (one commit and push covers all three).
  * ────────────────────────────────────────────────────────────────────────
  */
-export const V030_LIVE: boolean = false;
+export const V030_LIVE: boolean = true;
 
 export const MIMICTYPER = {
   name: 'MimicTyper',

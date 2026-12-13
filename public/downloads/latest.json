@@ -1,13 +1,15 @@
 {
-    "version":  "0.2.0",
+    "version":  "0.3.0",
     "url":  "https://kristiandfrance.com/downloads/MimicTyper-Setup.exe",
-    "sha256":  "6bf10f12e47672f9ab507c67b1963d0202e2dea69601e860863fecaad3f9c945",
-    "size":  3354558,
-    "notes":  "",
-    "released":  "2026-12-13",
+    "sha256":  "f8b6675ff4d454d8c521215095c46ee1c0e7fa8b5604240e36739ecaf633448f",
+    "size":  3367852,
+    "notes":  "- New look: one slim top bar, a bigger editor, a typing-style panel you can fold away, and a compact typing dock.\r\n- Free version: types up to 500 words a week into other apps (resets Monday). Preview is always free. Pro is unlimited.\r\n- Updates now show what\u0027s changed before installing.\r\n- Coming soon in Pro: Macros and Humaniser.\r\n- Fixes: paragraph tiles in the keystroke pile, smaller layout fixes.\r\n- The Terms of Use change in this version (weekly limit).",
+    "released":  "2026-12-14",
+    "termsChanged":  true,
+    "termsUrl":  "https://kristiandfrance.com/mimictyper/terms",
     "portable":  {
                      "url":  "https://kristiandfrance.com/downloads/MimicTyper-Portable.zip",
-                     "sha256":  "628a7e9e223be3199c7a169af55e28b28b5aca8a5117f1e533892d811b7b4670",
-                     "size":  2039156
+                     "sha256":  "9004b234569d1dc2431520b5268036d812af1f8ac3a96c13aa23623aa4498121",
+                     "size":  2058392
                  }
 }
