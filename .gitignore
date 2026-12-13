@@ -18,3 +18,4 @@ Thumbs.db
 # NOTE: .github/ must stay tracked — it holds the GitHub Pages deploy workflow.
 # NOTE: GitHub rejects files over 100 MB. Keep large raw video (e.g. the
 # 292 MB promotional cut) out of the repo, or use Git LFS for it.
+workers/download-counter/
