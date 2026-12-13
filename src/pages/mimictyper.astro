@@ -10,7 +10,18 @@ import Base from '../layouts/Base.astro';
 import MtButton from '../components/mimictyper/MtButton.astro';
 import MtFoot from '../components/mimictyper/MtFoot.astro';
 import { SITE } from '../lib/site';
-import { MIMICTYPER, RELEASE, FREE_FEATURES, PRO_FEATURES, MT_PATHS, MT_OG_IMAGE, MtMedia } from '../lib/mimictyper';
+import {
+  V030_LIVE,
+  MIMICTYPER,
+  RELEASE,
+  FREE_FEATURES,
+  PRO_FEATURES,
+  FREE_VS_PRO_LINE,
+  SHOTS,
+  MT_PATHS,
+  MT_OG_IMAGE,
+  MtMedia,
+} from '../lib/mimictyper';
 import '../styles/mimictyper.css';
 
 const title = `MimicTyper: human-like typing for Windows | ${SITE.name}`;
@@ -20,7 +31,12 @@ const description =
 const requirements = [
   { k: 'System', v: 'Windows 10 or 11, 64-bit' },
   { k: 'Graphics', v: 'A graphics driver with Vulkan support: any current NVIDIA, AMD or Intel driver' },
-  { k: 'Price', v: 'Free to use. Pro is an optional subscription.' },
+  {
+    k: 'Price',
+    v: V030_LIVE
+      ? 'Free to use, up to 500 words a week. Pro is an optional subscription for unlimited typing.'
+      : 'Free to use. Pro is an optional subscription.',
+  },
   { k: 'Version', v: RELEASE.version },
   { k: 'Your data', v: 'Stays on your PC' },
 ];
@@ -49,17 +65,20 @@ const requirements = [
         <p class="label mtp__under" data-reveal style="--i:3">
           Free &middot; Windows 10/11, 64-bit &middot; v{RELEASE.version}
         </p>
+        {V030_LIVE && <p class="limit" data-reveal style="--i:3">{FREE_VS_PRO_LINE}</p>}
       </div>
 
       <div class="mtp-pair mtp-pair--offset">
         <figure class="mtp-shot" data-reveal>
-          <img src={MtMedia('preview-dark.webp')} width="1280" height="800" decoding="async" fetchpriority="high"
-            alt="MimicTyper in its dark theme: a document in the live preview on the left, typing-style sliders on the right, and a pile of fallen letter tiles along the bottom" />
-          <figcaption class="label">Dark theme &middot; live preview before anything is sent</figcaption>
+          <img src={MtMedia(SHOTS.dark.f)} width={SHOTS.dark.w} height={SHOTS.dark.h} decoding="async" fetchpriority="high"
+            alt={SHOTS.dark.alt} />
+          <figcaption class="label">
+            {V030_LIVE ? 'Dark theme · the editor, typing style and dock in one window' : 'Dark theme · live preview before anything is sent'}
+          </figcaption>
         </figure>
         <figure class="mtp-shot" data-reveal style="--i:1">
-          <img src={MtMedia('preview-light.webp')} width="1280" height="800" loading="lazy" decoding="async"
-            alt="MimicTyper in its light theme, previewing a formatted document with the typing settings beside it" />
+          <img src={MtMedia(SHOTS.light.f)} width={SHOTS.light.w} height={SHOTS.light.h} loading="lazy" decoding="async"
+            alt={SHOTS.light.alt} />
           <figcaption class="label">Light theme</figcaption>
         </figure>
       </div>
@@ -69,6 +88,14 @@ const requirements = [
     <section class="mtp-ch" aria-labelledby="feat-t">
       <p class="mtp-ch__n label"><span class="label--signal">01</span> What it does</p>
       <h2 id="feat-t" class="mtp-ch__t">A person at the keyboard, not a&nbsp;paste</h2>
+      {
+        V030_LIVE && (
+          <p class="mtp-ch__lede">
+            Redesigned in 0.3.0: one slim top bar, a bigger editor with its toolbar built in, a typing-style panel you
+            can fold away, and a compact dock with Start, Preview and the time estimate.
+          </p>
+        )
+      }
       <ul class="mtp-cards mtp-cards--3">
         {FREE_FEATURES.map((f, i) => (
           <li class="mtp-card" data-reveal style={`--i:${i % 3}`}>
@@ -77,10 +104,12 @@ const requirements = [
           </li>
         ))}
       </ul>
-      <figure class="mtp-shot panel" data-reveal>
-        <img src={MtMedia('compact-panel.webp')} width="400" height="176" loading="lazy" decoding="async"
-          alt="The compact always-on-top panel MimicTyper shows while typing, with progress, pause and stop" />
-        <figcaption class="label">The always-on-top panel while it types into another app</figcaption>
+      <figure class:list={['mtp-shot', { panel: !V030_LIVE, wide: V030_LIVE }]} data-reveal>
+        <img src={MtMedia(SHOTS.extra.f)} width={SHOTS.extra.w} height={SHOTS.extra.h} loading="lazy" decoding="async"
+          alt={SHOTS.extra.alt} />
+        <figcaption class="label">
+          {V030_LIVE ? 'Fold the typing-style panel away and the editor takes the whole window' : 'The always-on-top panel while it types into another app'}
+        </figcaption>
       </figure>
     </section>
 
@@ -95,13 +124,13 @@ const requirements = [
       </p>
       <div class="mtp-pair">
         <figure class="mtp-shot" data-reveal>
-          <img src={MtMedia('practice.webp')} width="1280" height="800" loading="lazy" decoding="async"
-            alt="The Practice tab: a minimal typing test with the words to type and a live speed readout" />
+          <img src={MtMedia(SHOTS.practice.f)} width={SHOTS.practice.w} height={SHOTS.practice.h} loading="lazy" decoding="async"
+            alt={SHOTS.practice.alt} />
           <figcaption class="label">Practice: a minimal typing test</figcaption>
         </figure>
         <figure class="mtp-shot" data-reveal style="--i:1">
-          <img src={MtMedia('my-style.webp')} width="1280" height="800" loading="lazy" decoding="async"
-            alt="The My style page: typing speed, accuracy, a list of typing quirks, a keyboard speed heat map and correction habits" />
+          <img src={MtMedia(SHOTS.myStyle.f)} width={SHOTS.myStyle.w} height={SHOTS.myStyle.h} loading="lazy" decoding="async"
+            alt={SHOTS.myStyle.alt} />
           <figcaption class="label">My style: your quirks in plain language</figcaption>
         </figure>
       </div>
@@ -163,6 +192,20 @@ const requirements = [
 <style>
   .hero {
     margin-top: clamp(2rem, 6vh, 4rem);
+  }
+  .limit {
+    margin-top: 1.2rem;
+    display: inline-block;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--signal-line);
+    background: var(--signal-dim);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+  .wide {
+    margin-top: clamp(2.5rem, 6vh, 4rem);
   }
   .panel {
     margin-top: clamp(2.5rem, 6vh, 4rem);

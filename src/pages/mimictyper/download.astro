@@ -2,8 +2,9 @@
 /**
  * /mimictyper/download/ — the release page the installer's "updates" link
  * opens: the installer and portable zip served from public/downloads/,
- * the version, file sizes, SHA-256 hashes, a note on updating, the live
- * typing demo from the write-up, requirements and the SmartScreen note. Version, sizes and hashes come from RELEASE in
+ * the version, file sizes, SHA-256 hashes, notes on updating, "What's
+ * new" (from 0.3.0, behind V030_LIVE), the live typing demo from the
+ * write-up, requirements and the SmartScreen note. Version, sizes and hashes come from RELEASE in
  * src/lib/mimictyper.ts; update them there with each new release.
  */
 import Base from '../../layouts/Base.astro';
@@ -11,7 +12,7 @@ import MtButton from '../../components/mimictyper/MtButton.astro';
 import MtFoot from '../../components/mimictyper/MtFoot.astro';
 import TypingDemo from '../../components/mimictyper/TypingDemo.astro';
 import { SITE } from '../../lib/site';
-import { RELEASE, MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
+import { V030_LIVE, RELEASE, WHATS_NEW_030, MT_PATHS, MT_OG_IMAGE } from '../../lib/mimictyper';
 import '../../styles/mimictyper.css';
 
 const title = `Download MimicTyper ${RELEASE.version} for Windows | ${SITE.name}`;
@@ -56,6 +57,19 @@ const requirements = [
       </div>
     </header>
 
+    {
+      V030_LIVE && (
+        <aside class="mtp-note" aria-labelledby="upd2-t">
+          <h3 id="upd2-t">Already on 0.2.0?</h3>
+          <p>
+            MimicTyper updates itself, so you don’t need to download anything. One thing changes: the free edition now
+            types up to 500 words a week into other apps, resetting every Monday. Preview is still unlimited, and Pro
+            has no limit.
+          </p>
+        </aside>
+      )
+    }
+
     <aside class="mtp-note" aria-labelledby="upd-t">
       <h3 id="upd-t">Updating from 0.1.0?</h3>
       <p>
@@ -64,6 +78,23 @@ const requirements = [
         app.
       </p>
     </aside>
+
+    {
+      V030_LIVE && (
+        <section class="mtp-ch" aria-labelledby="new-t">
+          <p class="mtp-ch__n label"><span class="label--signal">00</span> What’s new</p>
+          <h2 id="new-t" class="mtp-ch__t">New in {RELEASE.version}</h2>
+          <ul class="mtp-cards">
+            {WHATS_NEW_030.map((n) => (
+              <li class="mtp-card">
+                <h3>{n.t}</h3>
+                <p>{n.d}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
 
     <!-- ── 01 live demo ───────────────────────────────── -->
     <section class="mtp-ch" aria-labelledby="demo-t">

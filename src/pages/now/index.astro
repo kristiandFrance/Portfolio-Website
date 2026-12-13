@@ -8,6 +8,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { SITE, withBase } from '../../lib/site';
+import { MtShot } from '../../lib/mimictyper';
 
 const entries = (await getCollection('now')).sort((a, b) => a.data.order - b.data.order);
 const [lead, ...rest] = entries;
@@ -92,7 +93,9 @@ const description = lead
           {lead.data.shot && (
             <figure class="feat__shot" data-reveal style="--i:2">
               <img
-                src={withBase(lead.data.shot.src)}
+                src={lead.data.shot.src.startsWith('/media/mimictyper/')
+                  ? MtShot(lead.data.shot.src.slice('/media/mimictyper/'.length))
+                  : withBase(lead.data.shot.src)}
                 alt={lead.data.shot.alt}
                 width={lead.data.shot.width}
                 height={lead.data.shot.height}

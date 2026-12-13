@@ -4,7 +4,13 @@
  * layout. The app links to this address, so keep it stable.
  */
 import MtLegal from '../../components/mimictyper/MtLegal.astro';
-import { Content, frontmatter } from '../../legal/privacy.md';
+import { V030_LIVE } from '../../lib/mimictyper';
+import * as Current from '../../legal/privacy.md';
+// The 0.3.0 version adds the free edition's weekly word limit. It replaces
+// the current text only once V030_LIVE is switched on at release.
+import * as Next from '../../legal/v030/privacy.md';
+
+const { Content, frontmatter } = V030_LIVE ? Next : Current;
 ---
 
 <MtLegal title={frontmatter.title} description={frontmatter.description} updated={frontmatter.updated} current="privacy">

@@ -18,7 +18,7 @@ facts:
 shot:
   src: '/media/mimictyper/preview-dark.webp'
   alt: 'MimicTyper in its dark theme: a document in the live preview on the left, typing-style sliders on the right, and the keystroke pile of fallen letter tiles along the bottom'
-  caption: 'Fig. 01 — Live preview at 60 WPM, keystroke pile below'
+  caption: 'Fig. 01 — Live preview, keystroke pile below'
   width: 1280
   height: 800
 writeup: '/now/mimictyper/'

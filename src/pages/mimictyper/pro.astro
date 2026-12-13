@@ -17,6 +17,9 @@ import MtFoot from '../../components/mimictyper/MtFoot.astro';
 import { SITE } from '../../lib/site';
 import {
   PRO_STATUS,
+  V030_LIVE,
+  MtMedia,
+  PRO_COMING,
   MIMICTYPER,
   RELEASE,
   FREE_FEATURES,
@@ -28,16 +31,21 @@ import '../../styles/mimictyper.css';
 
 const isEarlyAccess = PRO_STATUS === 'early-access';
 const title = `MimicTyper Pro | ${SITE.name}`;
-const description = `MimicTyper Pro adds unlimited My style, real headings and lists, a typing coach, phone capture over Wi-Fi and a recording mode to the free app. ${MIMICTYPER.priceMonthly} a month or ${MIMICTYPER.priceYearly} a year.`;
+const description = `MimicTyper Pro adds ${V030_LIVE ? 'unlimited typing' : 'unlimited My style'}, real headings and lists, a typing coach, phone capture over Wi-Fi and a recording mode to the free app. ${MIMICTYPER.priceMonthly} a month or ${MIMICTYPER.priceYearly} a year.`;
 
-/* the comparison: every free feature is in both columns; Pro only adds */
-const comparison = [
+/* the comparison: every free feature is in both columns; Pro only adds.
+   `free` is shown in the Free column instead of a dash when the free
+   edition has a limited version of the feature. */
+const comparison: { t: string; pro: boolean; free?: string }[] = [
   ...FREE_FEATURES.map((f) => ({ t: f.t, pro: false })),
-  ...PRO_FEATURES.map((f) => ({ t: f.t, pro: true })),
+  ...PRO_FEATURES.map((f, i) => ({ t: f.t, pro: true, free: V030_LIVE && i === 0 ? '500 words / week' : undefined })),
 ];
 
 /* an answer may end with one link (`more`), rendered after the text */
 const faqs: { q: string; a: string; more?: { t: string; h: string } }[] = [
+  ...(V030_LIVE
+    ? [{ q: 'When does the free limit reset?', a: 'Every Monday. Preview inside MimicTyper never counts towards it.' }]
+    : []),
   {
     q: 'How many PCs can I use it on?',
     a: `Up to ${MIMICTYPER.maxPcs}. To free a PC, use Deactivate in the app or Polar’s customer portal, then activate on the new one.`,
@@ -128,6 +136,26 @@ function FeatureTag(shipped: boolean): string | null {
           );
         })}
       </ul>
+      {
+        V030_LIVE && (
+          <aside class="coming" aria-labelledby="coming-t">
+            <h3 id="coming-t" class="label label--signal">Coming soon to Pro &middot; planned, no dates yet</h3>
+            <ul class="coming__list">
+              {PRO_COMING.map((c) => (
+                <li>
+                  <span class="coming__t">{c.t}</span>
+                  <span class="coming__d">{c.d}</span>
+                </li>
+              ))}
+            </ul>
+            <figure class="coming__shot">
+              <img src={MtMedia('v030/pro-dialog.webp')} width="1440" height="900" loading="lazy" decoding="async"
+                alt="The Pro window in MimicTyper 0.3.0, not yet activated, listing Macros and Humaniser under Coming soon" />
+              <figcaption class="label">The Pro window in the app, with Coming soon</figcaption>
+            </figure>
+          </aside>
+        )
+      }
     </section>
 
     <!-- ── 02 compare ─────────────────────────────────── -->
@@ -148,7 +176,15 @@ function FeatureTag(shipped: boolean): string | null {
             {comparison.map((row) => (
               <tr class:list={{ 'cmp__pro': row.pro }}>
                 <th scope="row">{row.t}</th>
-                <td>{row.pro ? <span class="no">&mdash;<span class="sr-only">Not included</span></span> : <span class="yes" aria-label="Included">&#10003;</span>}</td>
+                <td>
+                  {row.free ? (
+                    <span class="part">{row.free}</span>
+                  ) : row.pro ? (
+                    <span class="no">&mdash;<span class="sr-only">Not included</span></span>
+                  ) : (
+                    <span class="yes" aria-label="Included">&#10003;</span>
+                  )}
+                </td>
                 <td><span class="yes" aria-label="Included">&#10003;</span></td>
               </tr>
             ))}
@@ -287,6 +323,56 @@ function FeatureTag(shipped: boolean): string | null {
   .cmp tbody tr.cmp__pro:first-of-type > *,
   .cmp tbody tr:not(.cmp__pro) + tr.cmp__pro > * {
     border-top-color: var(--signal-line);
+  }
+  .part {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  /* planned additions: a dashed outline, quieter than the shipped cards */
+  .coming {
+    margin-top: 1.5rem;
+    padding: clamp(1.2rem, 2.5vw, 1.8rem);
+    border: 1px dashed var(--rule-strong);
+  }
+  .coming__list {
+    margin-top: 0.9rem !important;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .coming__list li {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .coming__t {
+    font-family: var(--name);
+    font-weight: 650;
+    font-size: 1.1rem;
+    color: var(--text);
+  }
+  .coming__shot {
+    margin-top: 1.4rem;
+  }
+  .coming__shot img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+  }
+  .coming__shot figcaption {
+    margin-top: 0.5rem;
+  }
+  .coming__d {
+    font-weight: 300;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+  @media (min-width: 48rem) {
+    .coming__list {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
   }
   .yes {
     color: var(--signal);
